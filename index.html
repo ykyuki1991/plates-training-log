@@ -148,6 +148,8 @@ svg{display:block;flex:none}
 .alt-row>.lbl{flex:none;min-width:64px}
 .alt-row .alt-seg{flex:1}
 .alt-row.w{margin-top:14px}
+.hero-choice{position:relative;height:0;flex:none;z-index:4}
+.hero-choice .alt-row{position:absolute;top:1px;left:0;right:0;margin:0}
 .alt-seg button{font-size:10px;letter-spacing:.08em;height:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
 .hero-go{position:sticky;bottom:14px;margin-top:16px;height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 22px}
 .hero-go small{font-stretch:68%;font-weight:700;font-size:18px;letter-spacing:.02em}
@@ -844,6 +846,7 @@ function valid(s){return s&&s.v===1&&Array.isArray(s.routines)&&Array.isArray(s.
 /* every field added after the first build gets its default here, so data from any earlier build loads */
 function norm(s){
   s.custom=s.custom||[];s.deleted=s.deleted||[];s.settings=Object.assign({},DEF,s.settings);
+  s.exerciseSettings=s.exerciseSettings||{};
   s.fav=s.fav||[];s.goals=Object.assign({week:4},s.goals);s.goals.lifts=s.goals.lifts||{};
   s.rests=s.rests||[];s.breaks=s.breaks||[];s.pause=s.pause||null;s.maxes=s.maxes||{};s.templates=s.templates||[];s.undo=s.undo||null;
   foldEx(s,'half-dl','rack-pull');
@@ -856,7 +859,7 @@ function foldEx(s,from,to){
   (s.routines||[]).forEach(r=>(r.items||[]).forEach(fx));(s.sessions||[]).forEach(x=>(x.items||[]).forEach(fx));if(s.active)(s.active.items||[]).forEach(fx);
   (s.templates||[]).forEach(t=>(t.routines||[]).forEach(r=>(r.items||[]).forEach(fx)));
   if(s.fav){const i=s.fav.indexOf(from);if(i>=0){s.fav.splice(i,1);if(!s.fav.includes(to))s.fav.push(to);}}
-  [s.goals&&s.goals.lifts,s.maxes].forEach(m=>{if(m&&m[from]){if(Array.isArray(m[from]))m[to]=(m[to]||[]).concat(m[from]);else if(!m[to])m[to]=m[from];delete m[from];}});
+  [s.goals&&s.goals.lifts,s.maxes,s.exerciseSettings].forEach(m=>{if(m&&m[from]){if(Array.isArray(m[from]))m[to]=(m[to]||[]).concat(m[from]);else if(!m[to])m[to]=m[from];delete m[from];}});
 }
 /* a workout saved by an earlier build: its auto-raised weight becomes an applied suggestion, its countdown becomes a count-up */
 function normActive(a){
@@ -887,7 +890,7 @@ if(migrate()){S.metaAt=Date.now();persist();}
 
 /* ── cloud copy (kept beside the local one so a cleared browser does not lose the log) ── */
 const cloud={col:null,dirty:new Set(),busy:false,t:0};
-const META=['routines','custom','settings','nextId','active','deleted','metaAt','fav','goals','rests','breaks','pause','maxes','templates','backupAt','undo'];
+const META=['routines','custom','settings','exerciseSettings','nextId','active','deleted','metaAt','fav','goals','rests','breaks','pause','maxes','templates','backupAt','undo'];
 const metaDoc=()=>{const o={lang:S.lang||null};META.forEach(k=>{o[k]=S[k]===undefined?null:S[k];});return clone(o);};
 function cloudQueue(k){if(!cloud.col)return;cloud.dirty.add(k);clearTimeout(cloud.t);cloud.t=setTimeout(cloudFlush,1200);}
 async function cloudFlush(){
@@ -937,6 +940,9 @@ const exInfo=id=>LIBMAP[id]||S.custom.find(x=>x.id===id)||{id,name:'Exercise',pa
 const isBW=ex=>{const e=exInfo(ex);return !!e.bw||e.eq==='BODYWEIGHT';};
 const isBar=ex=>{const e=exInfo(ex);return !!e.bar||(!LIBMAP[ex]&&e.eq==='BARBELL');};
 const startW=ex=>isBW(ex)?0:(exInfo(ex).start||20);
+/* Missing overrides follow the common settings, including an explicit OFF (0) for rest. */
+const exSetting=(ex,k)=>Number.isFinite((S.exerciseSettings[ex]||{})[k])?S.exerciseSettings[ex][k]:S.settings[k];
+const restFor=ex=>({start:Date.now(),ex,signal:exSetting(ex,'rest')});
 const nm=x=>(LIBMAP[x.ex]&&LIBMAP[x.ex].name)||(S.custom.find(c=>c.id===x.ex)||{}).name||x.name||'Exercise';
 const nj=x=>exInfo(x.ex).ja||'';
 const e1=(w,r)=>r<=0?0:(r===1?w:w*(1+r/30));
@@ -1019,8 +1025,8 @@ function goalInfo(ex){
 }
 /* what to load next time, told the same way the next session will actually be built */
 function suggest(x,reps,n){
-  if(!reps||!x.sets.length)return null;const w=x.sets[0].w,all=x.sets.length>=(n||1)&&x.sets.every(t=>t.r>=reps);
-  if(w>0)return all?{up:1,txt:`${fw(round2(w+S.settings.step))}`,unit:'KG',note:`Suggest +${S.settings.step} KG`,ja:`全セット${reps}回を達成。次回は +${S.settings.step}kg（${fw(round2(w+S.settings.step))}kg）を提案します。重さは次回、APPLYを押したときだけ上がります`}
+  if(!reps||!x.sets.length)return null;const w=x.sets[0].w,step=exSetting(x.ex,'step'),all=x.sets.length>=(n||1)&&x.sets.every(t=>t.r>=reps);
+  if(w>0)return all?{up:1,txt:`${fw(round2(w+step))}`,unit:'KG',note:`Suggest +${step} KG`,ja:`全セット${reps}回を達成。次回は +${step}kg（${fw(round2(w+step))}kg）を提案します。重さは次回、APPLYを押したときだけ上がります`}
     :{up:0,txt:fw(w),unit:'KG',note:`Hold · ${reps} reps`,ja:`次回も ${fw(w)}kg のまま、全セット${reps}回をねらう`};
   return all?{up:1,txt:String(reps+1),unit:'REPS',note:'Suggest +1 rep',ja:`全セット${reps}回を達成。次回は${reps+1}回をねらう`}:{up:0,txt:String(reps),unit:'REPS',note:'Hold',ja:`次回も${reps}回をねらう`};
 }
@@ -1068,7 +1074,7 @@ function fit(){
 /* ── session building ── */
 /* the session starts at last time's weights; a heavier load is only offered, never put on the bar unasked */
 function buildItem(ex,nSets,reps){
-  const info=exInfo(ex),last=lastPerf(ex,Infinity,true),step=S.settings.step,sets=[];let sug=null;
+  const info=exInfo(ex),last=lastPerf(ex,Infinity,true),step=exSetting(ex,'step'),sets=[];let sug=null;
   const ls=last?last.it.sets.filter(t=>!t.wu):[];
   if(ls.length){
     if(ls.length>=nSets&&ls.every(t=>t.r>=reps)&&ls[0].w>0)sug=step;
@@ -1083,7 +1089,7 @@ const rdTo=(v,u)=>round2(Math.round(v/u)*u);
 function maxItem(ex){
   const info=exInfo(ex),b=bestBefore(ex),bw=isBW(ex)&&b.w===0;
   if(bw){const r=Math.max(repMaxOf(ex),b.r)+1;return {ex,name:info.name,reps:r,max:1,sets:[{w:0,r:Math.max(2,r),done:false,pw:0,at:1}]};}
-  const bar=isBar(ex),u=bar?2.5:(S.settings.step||2.5),floor=bar?(S.settings.bar||20):u;
+  const bar=isBar(ex),u=exSetting(ex,'step'),floor=bar?(S.settings.bar||20):u;
   const ref=Math.max(maxOf(ex),b.e)||Math.max(floor,startW(ex)*1.5),top=Math.max(floor,rdTo(ref,u)),sets=[];let prev=0;
   [[.4,5],[.6,3],[.75,2],[.85,1],[.92,1]].forEach(([k,r])=>{const w=Math.max(floor,rdTo(top*k,u));if(w>prev&&w<top){sets.push({w,r,done:false,pw:w,wu:1});prev=w;}});
   sets.push({w:top,r:1,done:false,pw:top,at:1});
@@ -1092,14 +1098,16 @@ function maxItem(ex){
 function buildRoutineItem(plan){
   const item=buildItem(plan.ex,plan.sets,plan.reps);
   const previous=lastPerf(plan.ex,Infinity,true);
-  if(Number.isFinite(plan.initialWeight) && (!previous || previous.s.id.startsWith('liftlog-'))){
+  const weight=Number.isFinite(plan.weight)?plan.weight:
+    Number.isFinite(plan.initialWeight)&&(!previous||previous.s.id.startsWith('liftlog-'))?plan.initialWeight:null;
+  if(weight!==null){
     item.sug=null;
     for(const set of item.sets){
-      set.w=plan.initialWeight;
-      set.pw=plan.initialWeight;
-      set.r=plan.reps;
+      set.w=weight;
+      set.pw=weight;
     }
   }
+  item.sets.forEach(set=>{set.r=plan.reps;});
   return item;
 }
 /* a routine item is a plan: exercise, sets and reps (and, for a main lift that alternates, the other plan) */
@@ -1300,9 +1308,9 @@ home(){
     const rot=(idx-(n-1)/2)*(n<=5?30:18),from=U.rot==null?rot:U.rot;U.rot=rot;
     h+=`<section class="hero${U.flip?' flip':''}${boot}" style="--day:${col(r.color)}">${plateArt(`${r.name.toUpperCase()}${SP}${sets} SETS${SP}${p2(r.items.length)} EXERCISES${SP}${last?`LAST ${fmtDate(last.start)}${SP}`:''}`,rot,from)}
       <dl class="spec lbl"><dt${j('ローテーションの順番')}>No.</dt><dd${j(`${n}メニュー中の${idx+1}番目`)}>${p2(idx+1)} / ${p2(n)}</dd><dt${j('このメニューを前回やった日')}>Last</dt><dd${j(last?`${jaDate(last.start)}・${jaAgo(last.start)}`:'まだ記録なし')}>${last?ago(last.start):'—'}</dd></dl>
+      <div class="hero-choice">${r.items.filter(x=>x.alternate).map(x=>{const m=Object.assign({},x,{alternate:undefined});return `<div class="alt-row"><span class="lbl"${j('主種目をえらぶ（何もしなければ交互の順番どおり）')}>Main lift</span>${altSeg(x.ex,m,x.alternate,'alt-plan',` data-rid="${r.id}"`)}</div>`;}).join('')}</div>
       <h1 class="hero-name fit"${j(r.ja||r.name)}>${lines(r.name)}</h1>
       ${r.items.length?`<ul class="hero-list">${r.items.slice(0,5).map((x,i)=>{const e=exInfo(x.ex);return `<li style="--i:${i}"${j(`${e.ja||e.name}　${x.sets}セット × ${x.reps}回`)}><span><i class="num ix">${p2(i+1)}</i><span class="exercise-name">${esc(e.name)}</span></span><span class="num">${x.sets}<em>×</em>${x.reps}</span></li>`;}).join('')}</ul>
-      ${r.items.filter(x=>x.alternate).map(x=>{const m=Object.assign({},x,{alternate:undefined});return `<div class="alt-row"><span class="lbl"${j('主種目をえらぶ（何もしなければ交互の順番どおり）')}>Main lift</span>${altSeg(x.ex,m,x.alternate,'alt-plan',` data-rid="${r.id}"`)}</div>`;}).join('')}
       <button class="hero-go bar-btn" data-a="start"${j(`開始（${r.ja||r.name}・全${sets}セット）`)}><span>Start</span><small>${sets} SETS</small></button>`:`<p class="hero-empty"${j('種目がまだありません')}>No exercises yet</p><button class="hero-go bar-btn" data-a="edit-routine" data-id="${r.id}"${j('種目を追加する')}><span>Add exercises</span></button>`}
     </section>
     ${n>1?`<div class="rot" role="group" aria-label="Choose routine">${S.routines.map((x,i)=>`<button data-a="pick" data-id="${x.id}" aria-pressed="${x.id===r.id}" style="--c:${col(x.color)}"${j(x.ja||x.name)}><span class="num">${p2(i+1)}</span><span class="n">${esc(x.name)}</span></button>`).join('')}</div>`:''}`;
@@ -1456,7 +1464,7 @@ function renderWorkout(){
     let tail='';
     if(ai<0&&!edit){
       let nx=-1;for(let k=1;k<a.items.length;k++){const q=(a.cur+k)%a.items.length;if(a.items[q].sets.some(open)){nx=q;break;}}
-      if(mx){const lt=[...x.sets].reverse().find(t=>t.at),nw=lt?(lt.miss?lt.w:round2(lt.w+(isBar(x.ex)?2.5:S.settings.step))):0;
+      if(mx){const lt=[...x.sets].reverse().find(t=>t.at),nw=lt?(lt.miss?lt.w:round2(lt.w+exSetting(x.ex,'step'))):0;
         tail=`<div class="go-split${U.hit?' gleam':''}" id="live"><button class="btn line" data-a="attempt"${j(bw?'もう1回、最大回数に挑戦する':`次の試技を追加（${fw(nw)}kg）`)}>Next attempt<small class="num">${bw?'':fw(nw)+' KG'}</small></button><button class="go bar-btn" data-a="${nx>=0?'next-ex':'finish'}"${j(nx>=0?'次の種目へ':'MAXチャレンジを終了して保存')}>${nx>=0?'Next':'Finish'}</button></div>`;}
       else tail=nx>=0?`<button class="go two bar-btn${U.hit?' gleam':''}" id="live" data-a="next-ex"${j(`次の種目へ：${nj(a.items[nx])||nm(a.items[nx])}`)}><span>Next</span><small>${esc(nm(a.items[nx]))}</small></button>`
         :`<button class="go bar-btn${U.hit?' gleam':''}" id="live" data-a="finish"${j('トレーニングを終了して保存（あとから「Back to workout」で戻れます）')}>Finish workout</button>`;
@@ -1491,7 +1499,7 @@ function updateRest(){
   const dock=$('#rest-dock'),a=S.active,r=a&&a.rest;
   if(!r||!U.workoutOpen){dock.classList.remove('on');return;}
   if(!r.start)normActive(a);
-  const t=Math.max(0,(Date.now()-r.start)/1000),cap=t>=REST_CAP,sig=S.settings.rest||0,over=sig>0&&t>=sig;
+  const t=Math.max(0,(Date.now()-r.start)/1000),cap=t>=REST_CAP,sig=Number.isFinite(r.signal)?r.signal:exSetting(r.ex||(a.items[a.cur]||{}).ex,'rest')||0,over=sig>0&&t>=sig;
   if(over&&!r.rang){r.rang=1;persist();if(t<sig+15){Snd.go();buzz([70,60,70]);}}
   dock.classList.add('on');const R=$('#rest');R.classList.toggle('over',over&&!cap);R.classList.toggle('cap',cap);
   const txt=fmtClock(Math.min(t,REST_CAP)),tt=$('#rest-t');if(tt.textContent!==txt)tt.textContent=txt;
@@ -1536,11 +1544,11 @@ function renderSummary(){
     const r=Math.max(...p.map(t=>t.r));return {name:nm(x),ja:nj(x),val:r,unit:'REPS',lbl:'Best reps',lj:'最高回数',d:(r-b.r)+' REPS',dj:(r-b.r)+'回'};}).filter(Boolean);
   const v=vol(s),dv=prev?Math.round(v-vol(prev)):0,after=life(),before=after-v,r0=rankOf(before),r1=rankOf(after),up=r1.i>r0.i;let k=0;
   const rt=S.routines.find(r=>r.id===s.rid),nextR=S.routines.find(r=>r.id===S.nextId);
-  const sg=s.kind==='max'?[]:s.items.map(x=>{const ri=(rt&&rt.items.find(y=>y.ex===x.ex))||{},o=suggest(x,x.reps||ri.reps,ri.sets);return o?Object.assign(o,{x}):null;}).filter(Boolean);
+  const sg=s.kind==='max'?[]:s.items.map(x=>{const ri=(rt&&rt.items.flatMap(y=>y.alternate?[y,y.alternate]:[y]).find(y=>y.ex===x.ex))||{},o=Number.isFinite(ri.weight)?{up:0,txt:ri.weight?fw(ri.weight):'BW',unit:ri.weight?'KG':'',note:`Planned · ${ri.sets} × ${ri.reps}`,ja:`設定済み：${fw(ri.weight)}kg × ${ri.reps}回 × ${ri.sets}セット。次回もこの内容で始まります`}:suggest(x,x.reps||ri.reps,ri.sets);return o?Object.assign(o,{x}):null;}).filter(Boolean);
   const wkc=wkCount(wk0(s.start)),wkHit=wkc===S.goals.week&&S.sessions[S.sessions.length-1]===s;
   const gh=s.items.map(x=>{const g=S.goals.lifts[x.ex];if(!g)return null;const b0=bestBefore(x.ex,s.start),b1=bestBefore(x.ex,s.start+1),mx=maxOf(x.ex),r=g.type==='r',v0=r?b0.r:Math.max(b0.e,mx),v1=r?b1.r:Math.max(b1.e,mx);return v0<g.target&&v1>=g.target?{x,g,r}:null;}).filter(Boolean);
   /* a max test reports the number it set */
-  const mt=s.kind==='max'?s.items.map(x=>{const at=x.sets.filter(t=>t.at);if(!at.length&&!(x.miss||[]).length)return null;const bw=x.sets.every(t=>t.w===0),best=at.length?Math.max(...at.map(t=>bw?t.r:t.w)):0,before=(S.maxes[x.ex]||[]).filter(m=>m.sid!==s.id&&(bw?!m.w:m.w>0)).reduce((m2,m)=>Math.max(m2,bw?m.r:m.w),0);return {x,bw,best,before,up:best>before};}).filter(Boolean):[];
+  const mt=s.kind==='max'?s.items.map(x=>{const at=x.sets.filter(t=>t.at);if(!at.length&&!(x.miss||[]).length)return null;const bw=x.sets.every(t=>t.w===0)&&(x.miss||[]).every(w=>w===0),best=at.length?Math.max(...at.map(t=>bw?t.r:t.w)):0,before=(S.maxes[x.ex]||[]).filter(m=>m.sid!==s.id&&(bw?!m.w:m.w>0)).reduce((m2,m)=>Math.max(m2,bw?m.r:m.w),0);return {x,bw,best,before,up:best>before};}).filter(Boolean):[];
   const canBack=!S.active&&S.undo&&S.undo.sid===s.id;
   el.style.cssText=`--day:${col(s.color)}`;
   el.innerHTML=`<div class="sum-body"><section class="hero">${plateArt(`${s.name.toUpperCase()}${SP}COMPLETE${SP}${fmtDate(s.start)}${SP}`,20)}
@@ -1555,8 +1563,8 @@ function renderSummary(){
     ${prev?`<div class="kv" style="--i:${k++}"${j(`前回の${s.ja||s.name}（${jaDate(prev.start)}）より総量 ${sgn(dv)}${fmtKg(Math.abs(dv))}kg`)}><span class="nm">vs last ${esc(s.name)}<span class="lbl">${fmtDate(prev.start)}</span></span><span class="v"><b${dv>0?' class="up"':''}>${sgn(dv)}${fmtKg(Math.abs(dv))}<span class="lbl">KG</span></b><span class="lbl">Volume</span></span></div>`:''}
     ${prs.length?`<div class="sec"><span class="lbl"${j('自己ベスト更新')}>New records</span><span class="lbl"><b>${p2(prs.length)}</b></span></div>${prs.map(p=>`<div class="kv" style="--i:${k++}"${j(`${p.ja||p.name}　${p.lj} ${p.val}${p.unit==='KG'?'kg':'回'}（+${p.dj}）`)}><span class="nm">${esc(p.name)}<span class="lbl">${p.lbl}</span></span><span class="v"><b>${p.val}<span class="lbl">${p.unit}</span></b><span class="lbl up">+${p.d}</span></span></div>`).join('')}`:''}
     <div class="sec"><span class="lbl"${j('今日の内容')}>Session</span><span class="lbl"><b>${p2(s.items.length)}</b></span></div>
-    ${s.items.map(x=>{const xs=x.sets.filter(t=>!t.wu).length?x.sets.filter(t=>!t.wu):x.sets,top=xs.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)||(t.w===b.w&&t.r>b.r)?t:b,xs[0]);return `<div class="kv" style="--i:${k++}"${j(`${nj(x)||nm(x)}　${x.sets.length}セット　いちばん良かったセット：${top.w>0?fw(top.w)+'kg':'自重'}×${top.r}回`)}><span class="nm">${esc(nm(x))}<span class="lbl">${x.sets.length} sets</span></span><span class="v"><b>${wr(top)}</b><span class="lbl">Top set</span></span></div>`;}).join('')}
-    ${sg.length?`<div class="sec"><span class="lbl"${j('次回の提案（次回は前回と同じ重さで始まり、増やす提案はAPPLYで反映）')}>Next time</span><span class="lbl"${j(nextR?`次のメニュー：${nextR.ja||nextR.name}`:'')}>${nextR?`Up next <b>${esc(nextR.name)}</b>`:''}</span></div>${sg.map(o=>`<div class="kv" style="--i:${k++}"${j(`${nj(o.x)||nm(o.x)}：${o.ja}`)}><span class="nm">${esc(nm(o.x))}<span class="lbl${o.up?' up':''}">${o.note}</span></span><span class="v"><b${o.up?' class="up"':''}>${o.txt}<span class="lbl">${o.unit}</span></b></span></div>`).join('')}`:''}
+    ${s.items.map(x=>{const xs=x.sets.filter(t=>!t.wu).length?x.sets.filter(t=>!t.wu):x.sets,top=xs.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)||(t.w===b.w&&t.r>b.r)?t:b,xs[0]);return `<div class="kv" style="--i:${k++}"${j(`${nj(x)||nm(x)}　${x.sets.length}セット　${top?`いちばん良かったセット：${top.w>0?fw(top.w)+'kg':'自重'}×${top.r}回`:'成功したセットなし'}`)}><span class="nm">${esc(nm(x))}<span class="lbl">${x.sets.length} sets</span></span><span class="v"><b>${top?wr(top):'—'}</b><span class="lbl">${top?'Top set':'No completed sets'}</span></span></div>`;}).join('')}
+    ${sg.length?`<div class="sec"><span class="lbl"${j('次回の内容（予定重量の指定があれば優先。未指定なら前回の重さで始まり、増量提案はAPPLYで反映）')}>Next time</span><span class="lbl"${j(nextR?`次のメニュー：${nextR.ja||nextR.name}`:'')}>${nextR?`Up next <b>${esc(nextR.name)}</b>`:''}</span></div>${sg.map(o=>`<div class="kv" style="--i:${k++}"${j(`${nj(o.x)||nm(o.x)}：${o.ja}`)}><span class="nm">${esc(nm(o.x))}<span class="lbl${o.up?' up':''}">${o.note}</span></span><span class="v"><b${o.up?' class="up"':''}>${o.txt}<span class="lbl">${o.unit}</span></b></span></div>`).join('')}`:''}
     ${s.kind==='custom'?`<div class="gap2"></div><button class="btn line block" data-a="save-routine"${j('この内容をメニューとして保存（ローテーションの最後に追加）')}>${ic('plus',18)}Save as routine</button>`:''}
     <div class="sec"><span class="lbl"${j('体調の記録（任意）')}>How was it</span></div><div id="sum-q">${condHtml(s)}</div></div>
     <div class="sum-foot">${canBack?`<div class="split back"><button class="btn line" data-a="reopen"${j('完了を取り消して、トレーニングの続きにもどる')}>${ic('left',16)}Back to workout</button><button class="btn ink" data-a="sum-close"${j('とじる')}>Close</button></div>`:`<button class="btn ink block" data-a="sum-close"${j('とじる')}>Close</button>`}</div>`;
@@ -1591,13 +1599,29 @@ function libList(d){
 }
 const mvBtns=(l,i,n)=>`<button class="x mv" data-a="mv" data-l="${l}" data-i="${i}" data-d="-1" aria-label="Move up"${i===0?' disabled':''}${j('ひとつ上へ')}>${ic('up',17)}</button><button class="x mv" data-a="mv" data-l="${l}" data-i="${i}" data-d="1" aria-label="Move down"${i>=n-1?' disabled':''}${j('ひとつ下へ')}>${ic('down',17)}</button>`;
 const tog=(k,lbl,ja)=>`<div class="frow"><span class="lbl" style="flex:1"${j(ja)}>${lbl}</span><div class="seg txt" style="width:132px"><button data-a="set-tog" data-k="${k}" data-v="1" aria-pressed="${!!S.settings[k]}"${j('オン')}>ON</button><button data-a="set-tog" data-k="${k}" data-v="0" aria-pressed="${!S.settings[k]}"${j('オフ')}>OFF</button></div></div>`;
+const plannedItem=d=>{const r=S.routines.find(r=>r.id===d.rid),main=r&&r.items[d.i];return main&&(d.alt?main.alternate:main);};
+function exerciseSettingsHtml(ex){
+  const own=S.exerciseSettings[ex]||{};
+  const group=(k,title,ja,vals,fmt)=>`<div class="set-group"><h3 class="lbl"${j(ja)}><span>${title}</span><button class="lbl" data-a="ex-default" data-ex="${esc(ex)}" data-k="${k}"${j('この項目を共通設定に戻す')}>${own[k]==null?'Default':'Use default'}</button></h3><div class="seg">${vals.map(v=>`<button data-a="ex-setting" data-ex="${esc(ex)}" data-k="${k}" data-v="${v}" aria-pressed="${exSetting(ex,k)===v}"${j(k==='rest'?(v?`${fmtClock(v)}で合図`:'合図なし'):`${v}kg刻み`)}>${fmt(v)}</button>`).join('')}</div></div>`;
+  return group('rest','Rest signal','この種目のセット完了後、合図を鳴らす時間（カウントアップは10分まで）',[0,60,90,120,180,300],v=>v?fmtClock(v):'OFF')+
+    group('step','Weight step (kg)','この種目の重量刻み（＋−ボタン・増量提案・MAX試技に適用）',[1,1.25,2.5,5],fw);
+}
 const SHEETS={
+plan:d=>{const x=plannedItem(d),r=S.routines.find(r=>r.id===d.rid);if(!x||!r)return '';const main=r.items[d.i],item=planItem(x),w=item.sets[0]?.w??startW(x.ex),fixed=Number.isFinite(x.weight);
+  return head(esc(exInfo(x.ex).name),`${exInfo(x.ex).ja||exInfo(x.ex).name}の事前設定`,`<button class="btn ink sm" data-a="sheet-close"${j('完了')}>Done</button>`)+`<div class="sheet-body">
+  ${main.alternate?`<div class="seg txt">${[main,main.alternate].map(p=>`<button data-a="plan-variant" data-ex="${esc(p.ex)}" aria-pressed="${p===x}"${j(`${exInfo(p.ex).ja||exInfo(p.ex).name}の事前設定を編集`)}>${esc(exInfo(p.ex).name)}</button>`).join('')}</div><div class="gap"></div>`:''}
+  <p class="sheet-text"${j('このメニューを開始するときに使います。進行中のトレーニングは変えません。重量を指定しなければ前回の記録を使います。')}>Used when you start ${esc(r.name)}. Unset weight follows your last session.</p>
+  ${[['weight','Weight','重量','KG'],['sets','Sets','セット数','SETS'],['reps','Reps','回数','REPS']].map(([f,l,jp,unit])=>`<div class="frow"><span class="lbl" style="flex:1"${j(jp)}>${l}</span><span class="tgt"><button data-a="plan-value" data-f="${f}" aria-label="${l}"${j(`${jp}（タップで変更）`)}>${f==='weight'?fw(w):x[f]}</button><span class="lbl">${unit}</span></span></div>`).join('')}
+  <p class="sheet-text"${j(fixed?'設定した重量を毎回使います。下のボタンで前回の重量を使う設定に戻せます。':'重量は前回の記録を使います。移行した予定重量がある場合は最初にその重量を使います。')}>${fixed?'Planned weight · used each time.':'Weight from previous session or imported plan.'}</p>
+  ${fixed||Number.isFinite(x.initialWeight)?`<button class="btn line block" data-a="plan-last"${j('重量の指定を解除して、前回の記録を使う')}>Use last weight</button><div class="gap2"></div>`:''}
+  <p class="sheet-text"${j('休憩時間と重量刻みは、この種目を使うすべてのメニューに共通です。未設定なら共通設定を使います。')}>Exercise settings apply to this lift in every routine.</p>${exerciseSettingsHtml(x.ex)}</div>`;},
+'ex-settings':d=>head('Exercise settings',`${exInfo(d.ex).ja||exInfo(d.ex).name}の設定`,`<button class="btn ink sm" data-a="sheet-close"${j('完了')}>Done</button>`)+`<div class="sheet-body"><p class="sheet-text">${esc(exInfo(d.ex).name)}</p>${exerciseSettingsHtml(d.ex)}</div>`,
 pad:d=>`<div class="sheet-grab"></div><div class="pad-read"><span class="pad-lbl lbl"${j(d.ja)}>${d.label}</span><span class="big" id="pad-v">${d.str}</span><span class="lbl">${d.unit}</span></div>
   <div class="pad">${[1,2,3].map(k=>`<button data-a="pad-k" data-k="${k}">${k}</button>`).join('')}<button class="fn" data-a="pad-k" data-k="back" aria-label="Delete">${ic('back',24)}</button>
   ${[4,5,6].map(k=>`<button data-a="pad-k" data-k="${k}">${k}</button>`).join('')}<button class="fn" data-a="pad-k" data-k="+">+${d.step}</button>
   ${[7,8,9].map(k=>`<button data-a="pad-k" data-k="${k}">${k}</button>`).join('')}<button class="fn" data-a="pad-k" data-k="-">−${d.step}</button>
   <button data-a="pad-k" data-k="."${d.decimal?'':' disabled'}>${d.decimal?'.':''}</button><button data-a="pad-k" data-k="0">0</button><button class="ok" data-a="pad-ok"${j('決定')}>ENTER</button></div>`,
-end:d=>{const dn=doneCount(S.active);return `<div class="sheet-grab"></div><div class="sheet-body"><h2 class="sheet-title"${j(dn?'未完了のセットがあります':'まだ記録がありません')}>${dn?'Unfinished sets':'Nothing logged yet'}</h2><p class="sheet-text"${j(dn?'完了したセットだけを保存して終了します。':'このまま終了すると、今回のトレーニングは残りません。')}>${dn?'Only the sets you completed will be saved.':'If you end now, this workout will not be saved.'}</p><div class="stack">${dn?`<button class="btn ink block" data-a="finish"${j('保存して終了')}>Save &amp; finish</button>`:''}<button class="btn line block danger" data-a="discard"${j('記録を破棄（今回の分を消す）')}>Discard workout</button><button class="btn line block" data-a="sheet-close"${j('トレーニングにもどる')}>Back to workout</button></div></div>`;},
+end:d=>{const dn=doneCount(S.active),missed=S.active.items.some(x=>x.sets.some(t=>t.miss)),logged=dn||missed;return `<div class="sheet-grab"></div><div class="sheet-body"><h2 class="sheet-title"${j(logged?'トレーニングを終了しますか':'まだ記録がありません')}>${logged?'Finish workout':'Nothing logged yet'}</h2><p class="sheet-text"${j(logged?'完了したセットと失敗した試技を保存して終了します。':'このまま終了すると、今回のトレーニングは残りません。')}>${logged?'Completed sets and missed attempts will be saved.':'If you end now, this workout will not be saved.'}</p><div class="stack">${logged?`<button class="btn ink block" data-a="finish"${j('保存して終了')}>Save &amp; finish</button>`:''}<button class="btn line block danger" data-a="discard"${j('記録を破棄（今回の分を消す）')}>Discard workout</button><button class="btn line block" data-a="sheet-close"${j('トレーニングにもどる')}>Back to workout</button></div></div>`;},
 note:d=>{const a=S.active,x=a&&a.items[a.cur];if(!x)return '';return head('Note',`メモ：${nj(x)||nm(x)}`,`<button class="btn ink sm" data-a="sheet-close"${j('完了')}>Done</button>`)+`<div class="sheet-body"><p class="sheet-text" style="margin-top:0"${j('フォームの気づき、器具の設定、次回への申し送りなど。次にこの種目をやるときに表示されます')}>${esc(nm(x))} — shown again next time you do this lift.</p><textarea class="field area" id="xnote" data-in="xnote" rows="4" maxlength="300" placeholder="Seat 4 · elbows in · felt strong" aria-label="Exercise note">${esc(x.note||'')}</textarea></div>`;},
 ov:d=>{const a=S.active;if(!a)return '';const n=a.items.length;return head('Exercises','今日の種目（名前をタップでその種目へ・矢印で順番を入れ替え）')+`<div class="sheet-body"><p class="sheet-text" style="margin:0 0 6px"${j('矢印で上下に入れ替え。左のつまみでドラッグしても動かせます')}>Tap a name to go there. Arrows change the order.</p><div data-sort="session">${a.items.map((x,i)=>{const dn=x.sets.filter(t=>t.done).length;return `<div class="erow${i===a.cur?' cur':''}" data-row><span class="grip" data-drag>${ic('grip')}</span><button class="nm" data-a="jump" data-i="${i}"${j(`${nj(x)||nm(x)}　${x.sets.length}セット中 ${dn}セット完了（タップでこの種目へ）`)}>${esc(nm(x))}<span class="num">${dn} / ${x.sets.length}</span></button>${mvBtns('session',i,n)}${dn?'':`<button class="x" data-a="lib" data-kind="swap" data-i="${i}" aria-label="Swap exercise"${j('別の種目に入れ替える')}>${ic('swap',17)}</button><button class="x" data-a="sitem-del" data-i="${i}" aria-label="Remove today"${j('今日は外す')}>${ic('close',16)}</button>`}</div>`;}).join('')}</div><div class="gap2"></div><button class="btn line block" data-a="lib" data-kind="session"${j('種目を追加')}>${ic('plus',18)}Add exercise</button></div>`;},
 day:d=>{const ss=S.sessions.filter(s=>sod(s.start)===d.ts),rest=S.rests.includes(dk(d.ts));
@@ -1621,11 +1645,11 @@ sess:d=>{const s=S.sessions.find(x=>x.id===d.id);if(!s)return '';
   ${prev?`<div class="kv"${j(`前回の${s.ja||s.name}（${jaDate(prev.start)}）との比較：総量 ${sgn(dv)}${fmtKg(Math.abs(dv))}kg`)}><span class="nm">vs last ${esc(s.name)}<span class="lbl">${fmtDate(prev.start)}</span></span><span class="v"><b${dv>0?' class="up"':''}>${sgn(dv)}${fmtKg(Math.abs(dv))}<span class="lbl">KG</span></b><span class="lbl">Volume</span></span></div>`:''}
   ${c.feel||c.fatigue||(c.pain||[]).length?`<div class="kv"${j(`体調：調子 ${c.feel||'—'}／5、疲労 ${c.fatigue||'—'}／5${(c.pain||[]).length?`、痛み：${c.pain.map(p=>(PAINS.find(q=>q[0]===p)||[])[1]||p).join('・')}`:''}`)}><span class="nm">Condition<span class="lbl">${(c.pain||[]).length?'PAIN '+c.pain.join(' · '):'No pain'}</span></span><span class="v"><b>${c.feel||'—'}<span class="x">/</span>${c.fatigue||'—'}</b><span class="lbl">Feel / Fatigue</span></span></div>`:''}
   ${s.note?`<p class="w-note" style="padding:12px 0;border-bottom:1px solid var(--line);margin:0"${j('この日のメモ')}><span class="lbl">Note</span><span>${esc(s.note)}</span></p>`:''}
-  ${s.items.map(x=>{const lp=lastPerf(x.ex,s.start),te=Math.max(...x.sets.map(t=>e1(t.w,t.r))),pe=lp?Math.max(...lp.it.sets.map(t=>e1(t.w,t.r))):0,tr=Math.max(...x.sets.map(t=>t.r)),prr=lp?Math.max(...lp.it.sets.map(t=>t.r)):0,dl=lp?(te>0||pe>0?round2(te-pe):tr-prr):null,un=te>0||pe>0?'KG':'REPS';
+  ${s.items.map(x=>{const lp=x.sets.length?lastPerf(x.ex,s.start):null,te=Math.max(0,...x.sets.map(t=>e1(t.w,t.r))),pe=lp?Math.max(...lp.it.sets.map(t=>e1(t.w,t.r))):0,tr=Math.max(...x.sets.map(t=>t.r)),prr=lp?Math.max(...lp.it.sets.map(t=>t.r)):0,dl=lp?(te>0||pe>0?round2(te-pe):tr-prr):null,un=te>0||pe>0?'KG':'REPS';
     return `<div class="ex-block"${j(`${nj(x)||nm(x)}：${jaSets(x.sets)}${x.sets.some(t=>t.pr)?'　自己ベスト更新':''}${lp?`　前回（${jaDate(lp.s.start)}）比 ${sgn(dl)}${f1(Math.abs(dl))}${un==='KG'?'kg（推定1RM）':'回'}`:''}`)}><h3>${esc(nm(x))}${x.sets.some(t=>t.pr)?'<span class="pr">PR</span>':''}${lp&&dl?`<span class="lbl dl"><b${dl>0?' class="hot"':''}>${sgn(dl)}${f1(Math.abs(dl))}</b> ${un}</span>`:''}</h3><div class="setline">${x.sets.map(t=>`<span class="num${t.pr?' is-pr':''}${t.wu?' wu':''}">${setTxt(t)}${t.rpe?`<small>@${t.rpe}</small>`:''}</span>`).join('')}${(x.miss||[]).map(w=>`<span class="num miss"${j('失敗した試技')}>${w>0?fw(w):'BW'}×0</span>`).join('')}</div>${x.note?`<p class="w-note"><span class="lbl">Note</span><span>${esc(x.note)}</span></p>`:''}</div>`;}).join('')}
   <div class="gap2"></div>${canBack?`<button class="btn line block" data-a="reopen" data-id="${s.id}"${j('完了を取り消して、このトレーニングを続きから再開する')}>${ic('left',16)}Back to workout</button><div class="gap"></div>`:''}<button class="btn line block danger" data-a="sess-del"${j(d.arm?'もう一度押すと削除します':'この記録を削除')}>${d.arm?'Tap again to delete':'Delete session'}</button></div>`;},
 ex:d=>{const inf=exInfo(d.ex),o=exStats().find(x=>x.ex===d.ex),fav=S.fav.includes(d.ex),g=goalInfo(d.ex),mx=(S.maxes[d.ex]||[]).slice().sort((a,b)=>b.t-a.t),b=bestBefore(d.ex),bw=isBW(d.ex)&&b.w===0;
-  let h=head(`${esc(inf.name)}<span class="lbl">${esc(inf.part||'')}${inf.eq?'&nbsp;&nbsp;·&nbsp;&nbsp;'+inf.eq:''}</span>`,`${inf.ja||inf.name}（${PARTJA[inf.part]||'部位なし'}・${EQJA[inf.eq]||''}）`,`<span class="acts"><button class="icon-btn star" data-a="fav" data-ex="${esc(d.ex)}" aria-pressed="${fav}" aria-label="Favourite"${j(fav?'お気に入りから外す':'お気に入りに入れる')}>${ic('star',22,1.6)}</button>${xBtn}</span>`)+'<div class="sheet-body">';
+  let h=head(`${esc(inf.name)}<span class="lbl">${esc(inf.part||'')}${inf.eq?'&nbsp;&nbsp;·&nbsp;&nbsp;'+inf.eq:''}</span>`,`${inf.ja||inf.name}（${PARTJA[inf.part]||'部位なし'}・${EQJA[inf.eq]||''}）`,`<span class="acts"><button class="icon-btn" data-a="ex-settings" data-ex="${esc(d.ex)}" aria-label="Exercise settings"${j('この種目の休憩時間・重量刻み')}>${ic('sliders')}</button><button class="icon-btn star" data-a="fav" data-ex="${esc(d.ex)}" aria-pressed="${fav}" aria-label="Favourite"${j(fav?'お気に入りから外す':'お気に入りに入れる')}>${ic('star',22,1.6)}</button>${xBtn}</span>`)+'<div class="sheet-body">';
   if(o){
     const m=metric(o,d.mode),v=m.vals,modes=m.bw?['r','n']:['e','w','r','v'];
     h+=`<div class="tri"><div${j(b.w>0?`推定1RM：${f1(b.e)}kg`:`最高回数：${b.r}回`)}><b>${b.w>0?f1(b.e):b.r}<span class="lbl">${b.w>0?'KG':'REPS'}</span></b><span class="lbl">${b.w>0?'Est. 1RM':'Best reps'}</span></div><div${j(b.w>0?`最高重量：${fw(b.w)}kg × ${b.wr}回`:`実施したセット数の合計`)}><b>${b.w>0?fw(b.w):o.pts.reduce((n,p)=>n+p.sets.length,0)}<span class="lbl">${b.w>0?'KG':'SETS'}</span></b><span class="lbl">${b.w>0?'Top weight':'Total sets'}</span></div><div${j(`実施回数：${o.pts.length}回`)}><b>${p2(o.pts.length)}</b><span class="lbl">Sessions</span></div></div>
@@ -1643,7 +1667,7 @@ routine:d=>{const r=S.routines.find(x=>x.id===d.rid);if(!r)return '';
   <div class="sheet-body"><label class="frow"><span class="lbl"${j('長押ししたときに出る日本語の名前（なくてもOK）')}>Japanese</span><input class="field" id="rja" value="${esc(r.ja||'')}" maxlength="20" placeholder="胸" data-in="rja" autocomplete="off" enterkeyhint="done" aria-label="Japanese name"></label>
   <div class="sw" role="group" aria-label="Colour">${COLORS.map(c=>`<button data-a="rcolor" data-c="${c}" aria-pressed="${r.color===c}" aria-label="${c}" style="--c:var(--${c})"></button>`).join('')}</div>
   ${r.items.length?`<div class="cols"><button class="lbl${d.ord?' hot':''}" data-a="r-ord" style="margin-right:auto;height:32px"${j(d.ord?'並べ替えを終える':'矢印で種目の順番を入れ替える')}>${d.ord?'Done reordering':'Reorder'}</button>${d.ord?'':`<span class="lbl"${j('セット数')}>Sets</span><span class="lbl"${j('回数')}>Reps</span>`}</div>`:''}
-  <div data-sort="items">${r.items.map((x,i)=>{const e=exInfo(x.ex);return d.ord?`<div class="erow" data-row><span class="grip" data-drag>${ic('grip')}</span><span class="nm"${j(e.ja)}><span class="num" style="color:var(--ink-3)">${p2(i+1)}</span>${esc(e.name)}</span>${mvBtns('items',i,r.items.length)}</div>`:`<div class="erow" data-row><span class="grip" data-drag>${ic('grip')}</span><span class="nm"${j(e.ja)}>${esc(e.name)}</span><span class="tgt"><button data-a="tgt" data-i="${i}" data-f="sets" aria-label="Sets"${j('セット数（タップで変更）')}>${x.sets}</button>×<button data-a="tgt" data-i="${i}" data-f="reps" aria-label="Reps"${j('回数（タップで変更）')}>${x.reps}</button></span><button class="x" data-a="ritem-del" data-i="${i}" aria-label="Remove"${j('このメニューから外す')}>${ic('close',16)}</button></div>`;}).join('')}</div>
+  <div data-sort="items">${r.items.map((x,i)=>{const e=exInfo(x.ex);return d.ord?`<div class="erow" data-row><span class="grip" data-drag>${ic('grip')}</span><span class="nm"${j(e.ja)}><span class="num" style="color:var(--ink-3)">${p2(i+1)}</span>${esc(e.name)}</span>${mvBtns('items',i,r.items.length)}</div>`:`<div class="erow" data-row><span class="grip" data-drag>${ic('grip')}</span><button class="nm" data-a="plan-edit" data-i="${i}"${j(`${e.ja||e.name}：予定の重量・回数・セット数と種目ごとの設定`)}>${esc(e.name)}<span class="lbl">${Number.isFinite(x.weight)?fw(x.weight)+' KG':'Plan & settings'}</span></button><span class="tgt"><button data-a="tgt" data-i="${i}" data-f="sets" aria-label="Sets"${j('セット数（タップで変更）')}>${x.sets}</button>×<button data-a="tgt" data-i="${i}" data-f="reps" aria-label="Reps"${j('回数（タップで変更）')}>${x.reps}</button></span><button class="x" data-a="ritem-del" data-i="${i}" aria-label="Remove"${j('このメニューから外す')}>${ic('close',16)}</button></div>`;}).join('')}</div>
   <div class="gap2"></div><button class="btn line block" data-a="lib" data-kind="routine"${j('種目を追加')}>${ic('plus',18)}Add exercise</button>
   <div class="gap2"></div><div class="split"><button class="btn line" data-a="rdup"${j('このメニューを複製')}>Duplicate</button><button class="btn line danger" data-a="rdel"${j(d.arm?'もう一度押すと削除':'このメニューを削除')}>${d.arm?'Tap again':'Delete'}</button></div></div>`;},
 tpl:d=>{
@@ -1728,11 +1752,11 @@ pick(el){const r=curRoutine();if(r&&r.id===el.dataset.id)return;U.pick=el.datase
 start(el){const r=curRoutine();if(!r||!r.items.length)return;const rc=el.getBoundingClientRect();S.active=buildSession(r);U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(r.color),speed:480});refresh();},
 resume(){U.workoutOpen=true;wake();renderAll();},
 minimize(){U.workoutOpen=false;renderAll();},
-step(el){const t=liveSet();if(!t)return;const f=el.dataset.f,d=+el.dataset.d;if(f==='w')t.w=Math.max(0,round2(t.w+d*S.settings.step));else t.r=Math.max(1,t.r+d);
+step(el){const t=liveSet();if(!t)return;const f=el.dataset.f,d=+el.dataset.d;if(f==='w')t.w=Math.max(0,round2(t.w+d*exSetting(S.active.items[S.active.cur].ex,'step')));else t.r=Math.max(1,t.r+d);
   const k=f+d,ang=(U.knob[k]||0)+d*20;U.knob[k]=ang;const rd=el.querySelector('.rd');if(rd)rd.style.transform=`rotate(${ang}deg)`;
   Snd.tick(d);paint(f,t,d);save();},
 pad(el){const t=liveSet();if(!t)return;const f=el.dataset.f;
-  if(f==='w')openSheet({type:'pad',label:'Weight',ja:'重量',unit:'KG',str:fw(t.w),fresh:true,decimal:true,step:S.settings.step,onOk:v=>{t.w=v;refresh();}});
+  if(f==='w')openSheet({type:'pad',label:'Weight',ja:'重量',unit:'KG',str:fw(t.w),fresh:true,decimal:true,step:exSetting(S.active.items[S.active.cur].ex,'step'),onOk:v=>{t.w=v;refresh();}});
   else openSheet({type:'pad',label:'Reps',ja:'回数',unit:'REPS',str:String(t.r),fresh:true,decimal:false,step:1,onOk:v=>{t.r=Math.max(1,Math.round(v));refresh();}});},
 rpe(el){const t=liveSet();if(!t)return;const v=+el.dataset.v;if(t.rpe===v)delete t.rpe;else t.rpe=v;el.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===t.rpe)));Snd.tick(1);save();},
 done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex(open);if(i<0)return;const t=x.sets[i],rc=el.getBoundingClientRect(),hex=hexOf(a.color);
@@ -1745,7 +1769,7 @@ done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex
   if(t.at&&t.r>=1){const bw=t.w===0,prevMax=bw?repMaxOf(x.ex):maxOf(x.ex),sb=Math.max(0,...x.sets.filter(o=>o!==t&&o.done&&o.at).map(o=>bw?o.r:o.w)),v=bw?t.r:t.w;
     if(v>prevMax&&v>sb){t.nm=1;nmx={val:bw?t.r:fw(t.w),unit:bw?'REPS':'KG',first:!prevMax};}}
   const exDone=!x.sets.some(open),allDone=!a.items.some(y=>y.sets.some(open));
-  a.rest=!allDone&&S.settings.auto?{start:Date.now()}:null;
+  a.rest=!allDone&&S.settings.auto?restFor(x.ex):null;
   U.fresh=i;U.hit=true;if(exDone)U.pop=a.cur;refresh();
   /* the strike: steel on steel, a fan of sparks, and the bar takes another plate. None of it waits for a touch. */
   const big=pr||nmx;
@@ -1758,9 +1782,9 @@ done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex
     else toast(`<span class="lbl hot">New PR</span><span class="lbl">${pr.sub}</span><span class="num">${pr.val}</span><span class="lbl">${pr.unit}</span>`);}
   else if(exDone)setTimeout(()=>Snd.chime(),140);
   if(exDone)FX.at(document.querySelector('.barbell i.cur'),{n:12,color:hex,speed:260,life:.42});},
-miss(){const a=S.active,x=a.items[a.cur],t=liveSet();if(!t)return;t.skip=1;t.miss=1;delete t.rpe;a.rest=S.settings.auto?{start:Date.now()}:null;buzz(30);refresh();},
+miss(){const a=S.active,x=a.items[a.cur],t=liveSet();if(!t)return;t.skip=1;t.miss=1;delete t.rpe;a.rest=S.settings.auto?restFor(x.ex):null;buzz(30);refresh();},
 attempt(){const a=S.active,x=a.items[a.cur];if(!x)return;const lt=[...x.sets].reverse().find(t=>t.at)||x.sets[x.sets.length-1];if(!lt)return;
-  const bw=lt.w===0,w=bw?0:(lt.miss?lt.w:round2(lt.w+(isBar(x.ex)?2.5:S.settings.step))),r=bw?(lt.miss?lt.r:lt.r+1):1;
+  const bw=lt.w===0,w=bw?0:(lt.miss?lt.w:round2(lt.w+exSetting(x.ex,'step'))),r=bw?(lt.miss?lt.r:lt.r+1):1;
   x.sets.push({w,r,done:false,pw:w,at:1});Snd.tick(1);refresh();},
 undo(el){const a=S.active,t=a.items[a.cur].sets[+el.dataset.i];if(!t)return;t.done=false;delete t.pr;delete t.nm;a.rest=null;refresh();},
 skip(){const t=liveSet();if(!t)return;t.skip=true;delete t.rpe;refresh();},
@@ -1784,7 +1808,7 @@ note(){openSheet({type:'note'});setTimeout(()=>{const n=$('#xnote');if(n){try{n.
 ov(){openSheet({type:'ov'});},
 jump(el){U.edit=null;S.active.cur=+el.dataset.i;U.swap=true;closeSheet();refresh();},
 'sitem-del'(el){const a=S.active,i=+el.dataset.i,cur=a.items[a.cur];a.items.splice(i,1);a.cur=Math.max(0,a.items.indexOf(cur));$('#w-inner').dataset.k='';refresh();},
-end(){const a=S.active;if(!a.items.some(x=>x.sets.some(open))&&doneCount(a))return A.finish();openSheet({type:'end'});},
+end(){const a=S.active;if(!a.items.some(x=>x.sets.some(open))&&(doneCount(a)||a.items.some(x=>x.sets.some(t=>t.miss))))return A.finish();openSheet({type:'end'});},
 finish(){const a=S.active;if(!a)return;while(sheets.length)closeSheet();
   const now=Date.now(),prevNext=S.nextId,snap=clone(Object.assign({},a,{rest:null}));
   const s={id:a.id,rid:a.rid,name:a.name,ja:a.ja||'',color:a.color,start:a.start,end:now,at:now,items:a.items.map(x=>{const o={ex:x.ex,name:nm(x),reps:x.reps,sets:x.sets.filter(t=>t.done).map(t=>{const q={w:t.w,r:t.r};if(t.pr)q.pr=1;if(t.rpe)q.rpe=t.rpe;if(t.wu)q.wu=1;if(t.at)q.at=1;return q;})};if(x.note)o.note=x.note;if(x.max)o.max=1;const ms=x.sets.filter(t=>t.miss).map(t=>t.w);if(ms.length)o.miss=ms;return o;}).filter(x=>x.sets.length||(x.miss||[]).length)};
@@ -1846,7 +1870,7 @@ sess(el){openSheet({type:'sess',id:el.dataset.id,full:true});},
 'se-date'(el){const s=qSess();if(!s)return;const dd=+el.dataset.d*DAY;if(sod(s.start+dd)>sod(Date.now()))return;s.start+=dd;s.end+=dd;const k=dk(s.start);S.rests=S.rests.filter(x=>x!==k);touch(s);renderSheet(topSheet());},
 'se-dur'(){const s=qSess();if(!s)return;openSheet({type:'pad',label:'Minutes',ja:'トレーニング時間（分）',unit:'MIN',str:String(mins(s)),fresh:true,decimal:false,step:5,onOk:v=>{s.end=s.start+Math.max(1,Math.min(600,Math.round(v)))*6e4;touch(s);renderAll();}});},
 'se-val'(el){const s=qSess();if(!s)return;const t=s.items[+el.dataset.x].sets[+el.dataset.i],f=el.dataset.f;
-  if(f==='w')openSheet({type:'pad',label:'Weight',ja:'重量',unit:'KG',str:fw(t.w),fresh:true,decimal:true,step:S.settings.step,onOk:v=>{t.w=round2(v);touch(s);renderAll();}});
+  if(f==='w')openSheet({type:'pad',label:'Weight',ja:'重量',unit:'KG',str:fw(t.w),fresh:true,decimal:true,step:exSetting(s.items[+el.dataset.x].ex,'step'),onOk:v=>{t.w=round2(v);touch(s);renderAll();}});
   else openSheet({type:'pad',label:'Reps',ja:'回数',unit:'REPS',str:String(t.r),fresh:true,decimal:false,step:1,onOk:v=>{t.r=Math.max(1,Math.round(v));touch(s);renderAll();}});},
 'se-rpe'(el){const s=qSess();if(!s)return;const t=s.items[+el.dataset.x].sets[+el.dataset.i];
   const next=RPE_LEVELS.find(level=>level>(t.rpe||0));
@@ -1879,6 +1903,15 @@ fav(el){const ex=el.dataset.ex,i=S.fav.indexOf(ex);if(i>=0)S.fav.splice(i,1);els
     if(v>prev){Snd.pr();buzz([18,40,18,40,70]);if(S.settings.fx)prBand('New max',`MAX更新：${inf.ja||inf.name}`,`${esc(inf.name)}&nbsp;&nbsp;·&nbsp;&nbsp;Tested`,fw(v),'KG','var(--ink)');}else say('Max logged');}refresh();}});},
 'max-del'(el){const ex=el.dataset.ex,t=+el.dataset.t;S.maxes[ex]=(S.maxes[ex]||[]).filter(x=>x.t!==t);if(!S.maxes[ex].length)delete S.maxes[ex];refresh();},
 'edit-routine'(el){openSheet({type:'routine',rid:el.dataset.id,full:true});},
+'plan-edit'(el){const d=topSheet();openSheet({type:'plan',rid:d.rid,i:+el.dataset.i,alt:false,full:true});},
+'plan-variant'(el){const d=topSheet(),r=S.routines.find(r=>r.id===d.rid);d.alt=r.items[d.i].ex!==el.dataset.ex;renderSheet(d);},
+'plan-value'(el){const x=plannedItem(topSheet());if(!x)return;const f=el.dataset.f,weight=f==='weight';if(!['weight','sets','reps'].includes(f))return;
+  const item=weight?planItem(x):null,v=weight?(item.sets[0]?.w??startW(x.ex)):x[f];
+  openSheet({type:'pad',label:weight?'Weight':f==='sets'?'Sets':'Reps',ja:weight?'予定重量':f==='sets'?'予定セット数':'予定回数',unit:weight?'KG':f.toUpperCase(),str:fw(v),fresh:true,decimal:weight,step:weight?exSetting(x.ex,'step'):1,onOk:v=>{x[f]=weight?Math.max(0,round2(v)):Math.max(1,Math.min(f==='sets'?12:99,Math.round(v)));refresh();}});},
+'plan-last'(){const x=plannedItem(topSheet());if(!x)return;delete x.weight;delete x.initialWeight;refresh();},
+'ex-settings'(el){openSheet({type:'ex-settings',ex:el.dataset.ex,full:true});},
+'ex-setting'(el){const ex=el.dataset.ex,k=el.dataset.k,v=+el.dataset.v;if(!['rest','step'].includes(k)||!Number.isFinite(v)||v<0||(k==='step'&&!v)||(k==='rest'&&v>REST_CAP))return;(S.exerciseSettings[ex]||={})[k]=v;refresh();},
+'ex-default'(el){const ex=el.dataset.ex,k=el.dataset.k,o=S.exerciseSettings[ex];if(o){delete o[k];if(!Object.keys(o).length)delete S.exerciseSettings[ex];refresh();}},
 'add-routine'(){const used=new Set(S.routines.map(r=>r.color)),c=COLORS.find(k=>!used.has(k))||'red',r={id:uid(),name:'NEW ROUTINE',ja:'',color:c,items:[]};S.routines.push(r);if(S.routines.length===1)S.nextId=r.id;U.tab='menus';refresh();openSheet({type:'routine',rid:r.id,full:true});},
 rcolor(el){const r=S.routines.find(x=>x.id===topSheet().rid);r.color=el.dataset.c;refresh();},
 tgt(el){const d=topSheet(),r=S.routines.find(x=>x.id===d.rid),x=r.items[+el.dataset.i],f=el.dataset.f;
@@ -2108,11 +2141,12 @@ function validateBackup(s){
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
   const num=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
   const set=t=>obj(t)&&num(t.w)&&num(t.r);
-  const plan=x=>obj(x)&&typeof x.ex==='string'&&Number.isInteger(x.sets)&&x.sets>=0&&num(x.reps)&&(!x.alternate||plan(x.alternate));
+  const plan=x=>obj(x)&&typeof x.ex==='string'&&Number.isInteger(x.sets)&&x.sets>=0&&num(x.reps)&&(x.weight==null||num(x.weight))&&(!x.alternate||plan(x.alternate));
   if(!valid(s)||!s.routines.every(r=>obj(r)&&typeof r.id==='string'&&typeof r.name==='string'&&Array.isArray(r.items)&&r.items.every(plan))||
     !s.sessions.every(r=>obj(r)&&typeof r.id==='string'&&num(r.start)&&num(r.end)&&Array.isArray(r.items)&&r.items.every(x=>obj(x)&&typeof x.ex==='string'&&Array.isArray(x.sets)&&x.sets.every(set))))throw Error('Invalid backup records');
   for(const k of ['custom','deleted','fav','rests','breaks','templates'])if(s[k]!=null&&!Array.isArray(s[k]))throw Error('Invalid backup list');
-  for(const k of ['settings','goals','maxes'])if(s[k]!=null&&!obj(s[k]))throw Error('Invalid backup settings');
+  for(const k of ['settings','goals','maxes','exerciseSettings'])if(s[k]!=null&&!obj(s[k]))throw Error('Invalid backup settings');
+  if(s.exerciseSettings&&!Object.values(s.exerciseSettings).every(v=>obj(v)&&(v.step==null||(num(v.step)&&v.step>0))&&(v.rest==null||(num(v.rest)&&v.rest<=600))))throw Error('Invalid exercise settings');
   if(s.maxes&&!Object.values(s.maxes).every(a=>Array.isArray(a)&&a.every(obj)))throw Error('Invalid MAX records');
   return s;
 }

@@ -133,6 +133,40 @@ await step('custom',async()=>{
   await tap('#workout [data-a="finish"]',2000);ok('8 rotation unchanged',st().nextId===nx);
   await tap('[data-a="save-routine"]',700);ok('8 saved as routine',st().routines.length===nr+1);await closeTop();await tap('[data-a="sum-close"]',500);
 });
+await step('planned workout and exercise settings',async()=>{
+  await tap('[data-tab="menus"]');await tap('[data-a="edit-routine"][data-id="r1"]',500);await tap(top+'[data-a="plan-edit"][data-i="0"]',500);
+  const value=async(f,v)=>{await tap(top+'[data-a="plan-value"][data-f="'+f+'"]',450);for(const k of String(v))await tap(top+'[data-a="pad-k"][data-k="'+k+'"]',40);await tap(top+'[data-a="pad-ok"]',450);};
+  await value('weight',80);await value('sets',3);await value('reps',5);
+  await tap(top+'[data-a="ex-setting"][data-k="step"][data-v="1.25"]');await tap(top+'[data-a="ex-setting"][data-k="rest"][data-v="180"]');
+  let r=st().routines.find(x=>x.id==='r1').items[0];ok('plans: saved weight, sets and reps',r.weight===80&&r.sets===3&&r.reps===5);
+  ok('settings: saved per exercise',st().exerciseSettings.bench.step===1.25&&st().exerciseSettings.bench.rest===180);
+  await closeTop();await closeTop();await tap('[data-tab="home"]');await tap('[data-a="pick"][data-id="r1"]',400);await tap('[data-a="start"]',700);
+  let a=st().active;ok('plans: start uses exact planned sets',a.items[0].sets.length===3&&a.items[0].sets.every(t=>t.w===80&&t.r===5));ok('plans: no extra automatic suggestion',!a.items[0].sug);
+  await tap('#workout [data-a="step"][data-f="w"][data-d="1"]');ok('settings: per-lift weight step',st().active.items[0].sets[0].w===81.25);
+  await tap('#workout [data-a="done"]',350);ok('settings: per-lift rest signal',st().active.rest.signal===180);
+  await tap('#workout [data-a="go"][data-d="1"]');ok('settings: navigating keeps previous rest signal',st().active.rest.signal===180);
+  await tap('#workout [data-a="end"]',450);await tap(top+'[data-a="discard"]',500);
+  await tap('[data-tab="menus"]');await tap('[data-a="edit-routine"][data-id="r1"]',500);await tap(top+'[data-a="plan-edit"][data-i="0"]',500);
+  await tap(top+'[data-a="plan-last"]');ok('plans: can return to last weight',st().routines.find(r=>r.id==='r1').items[0].weight===undefined);
+  await tap(top+'[data-a="ex-setting"][data-k="rest"][data-v="0"]');ok('settings: OFF is an explicit override',st().exerciseSettings.bench.rest===0);
+  await tap(top+'[data-a="ex-default"][data-k="rest"]');await tap(top+'[data-a="ex-default"][data-k="step"]');ok('settings: can inherit common defaults',st().exerciseSettings.bench===undefined);await closeTop();await closeTop();
+});
+await step('failed-only MAX result',async()=>{
+  await tap('[data-tab="home"]');await tap('[data-a="other"]',500);await tap(top+'[data-a="lib"][data-kind="max"]',500);await type('#lib-q','bench');await tap('#lib-list [data-a="lib-pick"][data-ex="bench"]',800);
+  const n=st().active.items[0].sets.filter(t=>t.wu).length;for(let i=0;i<n;i++)await tap('#workout [data-a="skip"]',100);
+  await tap('#workout [data-a="miss"]',250);await tap('#workout [data-a="end"]',1600);
+  ok('MAX: failed-only session opens summary',q('#summary').classList.contains('open')&&q('#summary').textContent.includes('No completed sets'));
+  ok('MAX: failed weight is still in KG',q('#summary .kv.max .v').textContent.includes('KG'));
+  ok('MAX: failed attempt remains saved',st().sessions.at(-1).items[0].miss.length===1);
+  const sid=st().sessions.at(-1).id;await tap('[data-a="sum-close"]',500);await tap('[data-tab="history"]',400);await tap('[data-a="sess"][data-id="'+sid+'"]',500);ok('MAX: failed-only history has no invalid comparison',!/Infinity|NaN/.test(q(top+'.sheet-body').textContent));await tap(top+'[data-a="reopen"]',600);
+  await tap('#workout [data-a="finish"]',1600);
+  await tap('#summary [data-a="reopen"]',600);ok('MAX: can reopen a failed attempt',!!st().active&&st().active.items[0].sets.some(t=>t.miss));
+  await tap('#workout [data-a="finish"]',1600);await tap('[data-a="sum-close"]',500);
+});
+await step('home alignment with main lift selector',async()=>{
+  const dims=[];for(const id of ['r1','r2','r3','r4']){await tap('[data-a="pick"][data-id="'+id+'"]',400);dims.push([q('.hero').getBoundingClientRect().height,q('.hero-go').getBoundingClientRect().y]);}
+  ok('layout: all cards and START align',dims.every(d=>Math.abs(d[0]-dims[0][0])<1&&Math.abs(d[1]-dims[0][1])<1),JSON.stringify(dims));
+});
 ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
 document.title='SELFTEST '+(fails?'FAIL':'PASS');
 const pre=document.createElement('pre');pre.id='selftest-out';pre.textContent=JSON.stringify({fails,results:R});document.body.appendChild(pre);
