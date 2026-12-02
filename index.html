@@ -1000,7 +1000,18 @@ function recalcPR(){
 }
 /* what a finished session holds, to tell whether it changed after the finish */
 const sigOf=s=>JSON.stringify(s.items.map(x=>[x.ex,x.sets.map(t=>[t.w,t.r,t.rpe||0])]));
-function touch(s){s.at=Date.now();persist();cloudQueue('s_'+s.id);}
+/* Keep measured MAX entries in sync with the successful attempts they came from.
+   Manual/imported MAX entries have no session id and remain independent. */
+function syncSessionMax(state,s){
+  const before=JSON.stringify(state.maxes);
+  Object.keys(state.maxes).forEach(ex=>{state.maxes[ex]=state.maxes[ex].filter(m=>m.sid!==s.id);if(!state.maxes[ex].length)delete state.maxes[ex];});
+  for(const x of s.items){const at=x.sets.filter(t=>t.at&&t.r>=1);if(!at.length)continue;
+    const bw=at.every(t=>t.w===0),best=Math.max(...at.map(t=>bw?t.r:t.w));
+    (state.maxes[x.ex]||=[]).push(bw?{t:s.end,w:0,r:best,sid:s.id}:{t:s.end,w:best,sid:s.id});
+  }
+  return before!==JSON.stringify(state.maxes);
+}
+function touch(s){s.at=Date.now();if(syncSessionMax(S,s))cloudQueue('meta');persist();cloudQueue('s_'+s.id);}
 function goalInfo(ex){
   const g=S.goals.lifts[ex];if(!g)return null;const b=bestBefore(ex),inf=exInfo(ex),r=g.type==='r';
   const cur=r?b.r:Math.max(b.e,maxOf(ex)),from=Math.min(g.from||0,g.target),span=g.target-from;
@@ -1693,11 +1704,17 @@ const qSess=()=>{const d=topSheet();if(d&&d.type==='sess')return S.sessions.find
 function qRender(s){const d=topSheet();if(d&&d.type==='sess'){renderSheet(d);return;}const q=$('#sum-q');if(q)q.innerHTML=condHtml(s);}
 function seFinish(d){
   const s=S.sessions.find(x=>x.id===d.id);
-  if(s){s.items=s.items.filter(x=>x.sets.length);if(!s.items.length){S.sessions=S.sessions.filter(x=>x!==s);S.deleted.push(s.id);}else s.at=Date.now();cloudQueue('s_'+s.id);}
+  if(s){s.items=s.items.filter(x=>x.sets.length||(x.miss||[]).length);syncSessionMax(S,s);if(!s.items.length){S.sessions=S.sessions.filter(x=>x!==s);S.deleted.push(s.id);}else s.at=Date.now();cloudQueue('s_'+s.id);}
   S.sessions.sort((a,b)=>a.start-b.start);recalcPR();save();
 }
 async function download(name,data){
   try{const dl=window.claude&&await window.claude.use('downloads');if(dl){await dl.save({filename:name,data});return 1;}}catch(e){if(e&&e.code==='declined')return 0;}
+  try{
+    const type=name.endsWith('.csv')?'text/csv;charset=utf-8':'application/json;charset=utf-8';
+    const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);return 1;
+  }catch(e){}
   try{await navigator.clipboard.writeText(data);return 2;}catch(e){return -1;}
 }
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}`;};
@@ -2086,8 +2103,21 @@ function importMyLiftLog(source){
   return result;
 }
 
+/* Reject broken backups before replacing any in-memory or saved records. */
+function validateBackup(s){
+  const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  const num=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
+  const set=t=>obj(t)&&num(t.w)&&num(t.r);
+  const plan=x=>obj(x)&&typeof x.ex==='string'&&Number.isInteger(x.sets)&&x.sets>=0&&num(x.reps)&&(!x.alternate||plan(x.alternate));
+  if(!valid(s)||!s.routines.every(r=>obj(r)&&typeof r.id==='string'&&typeof r.name==='string'&&Array.isArray(r.items)&&r.items.every(plan))||
+    !s.sessions.every(r=>obj(r)&&typeof r.id==='string'&&num(r.start)&&num(r.end)&&Array.isArray(r.items)&&r.items.every(x=>obj(x)&&typeof x.ex==='string'&&Array.isArray(x.sets)&&x.sets.every(set))))throw Error('Invalid backup records');
+  for(const k of ['custom','deleted','fav','rests','breaks','templates'])if(s[k]!=null&&!Array.isArray(s[k]))throw Error('Invalid backup list');
+  for(const k of ['settings','goals','maxes'])if(s[k]!=null&&!obj(s[k]))throw Error('Invalid backup settings');
+  if(s.maxes&&!Object.values(s.maxes).every(a=>Array.isArray(a)&&a.every(obj)))throw Error('Invalid MAX records');
+  return s;
+}
 document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=()=>{try{const payload=JSON.parse(String(rd.result).replace(/^\uFEFF/,''));const legacy=!valid(payload);const s=legacy?importMyLiftLog(payload):payload;const old=new Set(S.sessions.map(x=>x.id));S=norm(Object.assign(seed(),{lang:undefined},s,{active:null,cloudSeen:S.cloudSeen}));S.sessions.sort((a,b)=>a.start-b.start);migrate();
+  rd.onload=()=>{try{const payload=JSON.parse(String(rd.result).replace(/^\uFEFF/,''));const legacy=!valid(payload);const s=validateBackup(legacy?importMyLiftLog(payload):payload);const old=new Set(S.sessions.map(x=>x.id));S=norm(Object.assign(seed(),{lang:undefined},s,{active:null,cloudSeen:S.cloudSeen}));S.sessions.sort((a,b)=>a.start-b.start);migrate();
     const ids=new Set(S.sessions.map(x=>x.id));S.deleted=(S.deleted||[]).filter(x=>!ids.has(x));old.forEach(id=>{if(!ids.has(id)){S.deleted.push(id);cloudQueue('s_'+id);}});
     S.sessions.forEach(x=>{x.at=Date.now();cloudQueue('s_'+x.id);});if(legacy)recalcPR();U.pick=null;U.rot=null;U.summary=null;U.tab='home';U.workoutOpen=false;while(sheets.length)closeSheet();applyFx();refresh();say('Restored · '+S.sessions.length+' sessions');}catch(err){say('This file cannot be read');}};
   rd.onerror=()=>say('This file cannot be read');e.target.value='';rd.readAsText(f);});

@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Make a self-testing copy of a PLATES index.html.
+usage: python3 make_selftest.py IN.html OUT.html
+Run:   chrome --headless=new --no-first-run --user-data-dir=<fresh dir> --virtual-time-budget=120000 --dump-dom file://<OUT.html>
+The dumped DOM ends with <pre id="selftest-out">{json}</pre>; title is "SELFTEST PASS" or "SELFTEST FAIL"."""
+import re,sys,json
+src,out=sys.argv[1],sys.argv[2]
+h=open(src,encoding='utf-8').read()
+m=re.search(r"const LS\s*=\s*'([^']+)'",h)
+if not m: sys.exit('LS key not found')
+KEY=m.group(1)
+h=re.sub(r'<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>','',h)
+SEED=r'''function(){
+  const day=864e5, now=Date.now();
+  const mk=(id,rid,name,color,daysAgo,items)=>{const start=now-daysAgo*day-3*36e5;return {id,rid,name,color,start,end:start+ (52+Math.round(Math.random()*14))*6e4,at:start,items};};
+  const S={v:1,metaAt:1,nextId:'r1',active:null,custom:[],deleted:[],settings:{step:2.5,rest:120,hint:1},sessions:[],routines:null};
+  const plan={r1:['胸','red',[['bench','ベンチプレス',72.5,8,4],['incline-db','インクラインダンベルプレス',26,10,3],['db-fly','ダンベルフライ',14,12,3],['dips','ディップス',0,10,3],['cable-cross','ケーブルクロスオーバー',15,15,3]]],
+    r2:['背中','blue',[['deadlift','デッドリフト',110,5,3],['chinup','懸垂',0,8,3],['bent-row','ベントオーバーロウ',60,8,3],['lat-pull','ラットプルダウン',50,10,3],['seated-row','シーテッドロウ',45,12,3]]],
+    r3:['肩と腕','yellow',[['ohp','オーバーヘッドプレス',40,8,4],['side-raise','サイドレイズ',8,15,4],['rear-raise','リアレイズ',6,15,3],['bb-curl','バーベルカール',30,10,3],['pushdown','プッシュダウン',25,12,3]]],
+    r4:['脚','green',[['squat','スクワット',90,6,4],['rdl','ルーマニアンデッドリフト',80,8,3],['leg-press','レッグプレス',140,10,3],['leg-ext','レッグエクステンション',45,12,3],['leg-curl','レッグカール',40,12,3]]]};
+  const order=['r1','r2','r3','r4']; let n=0;
+  const days=[33,31,29,27,24,22,20,17,15,13,10,8,6,4,2];
+  days.forEach((d,i)=>{const rid=order[i%4],[name,color,exs]=plan[rid],round=Math.floor(i/4);
+    const items=exs.map(([ex,nm,w,r,sets])=>({ex,name:nm,sets:[...Array(sets)].map((_,k)=>({w:w?w+round*2.5:0,r:Math.max(1,r-(k===sets-1&&ex!=='ohp'?1:0)+(w?0:round))}))}));
+    if(round>0)items[0].sets[0].pr=1;
+    S.sessions.push(mk('t'+(n++),rid,name,color,d,items));});
+  S.nextId=order[days.length%4];
+  const tg={r1:[[4,8],[3,10],[3,12],[3,10],[3,15]],r2:[[3,5],[3,8],[3,8],[3,10],[3,12]],r3:[[4,8],[4,15],[3,15],[3,10],[3,12]],r4:[[4,6],[3,8],[3,10],[3,12],[3,12]]};
+  S.routines=order.map(rid=>({id:rid,name:plan[rid][0],color:plan[rid][1],items:plan[rid][2].map((e,i)=>({ex:e[0],sets:tg[rid][i][0],reps:tg[rid][i][1]}))}));
+  return S;
+}'''
+pre="<script>/*selftest seed*/(function(){try{localStorage.clear();var S=("+SEED+")();var r2=S.routines.find(function(r){return r.id==='r2'});r2.items[0]={ex:'deadlift',sets:3,reps:5,alternate:{ex:'rack-pull',sets:3,reps:5}};localStorage.setItem("+json.dumps(KEY)+",JSON.stringify(S));}catch(e){window.__seedErr=String(e)}window.__errs=[];window.addEventListener('error',function(e){window.__errs.push(String(e.message||e))});window.addEventListener('unhandledrejection',function(e){window.__errs.push('rej '+String(e.reason))});})();</script>"
+DRIVER=r'''(async function(){
+const R=[];let fails=0;
+const ok=(n,c,info)=>{R.push({n,ok:!!c,info:info===undefined?'':String(info).slice(0,200)});if(!c)fails++;};
+const note=(n,info)=>R.push({n,ok:null,info:String(info).slice(0,300)});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const $$=s=>document.querySelectorAll(s),q=s=>document.querySelector(s);
+const tap=async(s,ms=250)=>{const e=typeof s==='string'?q(s):s;if(!e)throw new Error('missing '+s);e.click();await wait(ms);};
+const type=async(s,v)=>{const e=q(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));await wait(200);};
+const st=()=>JSON.parse(localStorage.getItem(__KEY));
+const top='.sheet-wrap:last-child .sheet ';
+const closeTop=async()=>{await tap(top+'[data-a="sheet-close"]',450);};
+const lw=()=>{const s=st();const x=s.active.items[s.active.cur];return x.sets.map(t=>t.w);};
+const step=async(name,fn)=>{try{await fn();}catch(e){ok('STEP '+name,false,e&&e.message);}};
+await wait(2500);
+ok('seed loaded',!window.__seedErr&&st()&&st().sessions.length===15,window.__seedErr||(st()&&st().sessions.length));
+await step('library',async()=>{
+  await tap('[data-tab="menus"]');await tap('[data-a="edit-routine"][data-id="r4"]',500);
+  await tap(top+'[data-a="lib"][data-kind="routine"]',500);await tap('[data-a="lib-part"][data-p="LEGS"]');
+  const ids=[...$$('#lib-list [data-a="lib-pick"]')].map(b=>b.dataset.ex);
+  ok('1 LEGS lists Deadlift and Half Deadlift (rack-pull)',ids.includes('deadlift')&&ids.includes('rack-pull'),ids.slice(0,5));
+  ok('1 rack-pull is labelled Half Deadlift',(q('#lib-list [data-a="lib-pick"][data-ex="rack-pull"] .nm')||{}).textContent==='Half Deadlift');
+  await tap('[data-a="lib-part"][data-p="CHEST"]');await type('#lib-q','でっど');
+  const f=[...$$('#lib-list [data-a="lib-pick"]')].map(b=>b.dataset.ex);
+  ok('1 hiragana search falls back to all exercises',!!q('.lbl.wide')&&f.includes('deadlift')&&f.includes('rack-pull'),f.slice(0,4));
+  await tap('#lib-list [data-a="lib-pick"][data-ex="rack-pull"]');await closeTop();
+  ok('1 Half Deadlift added to a routine',st().routines.find(r=>r.id==='r4').items.some(x=>x.ex==='rack-pull'));
+  await tap(top+'[data-a="r-ord"]');await tap(top+'[data-a="mv"][data-l="items"][data-i="0"][data-d="1"]');
+  ok('5 routine editor arrows reorder',st().routines.find(r=>r.id==='r4').items[1].ex==='squat');
+  await closeTop();
+  await tap('[data-a="ord"]');await tap('[data-a="mv"][data-l="routines"][data-i="0"][data-d="1"]');
+  ok('5 rotation arrows reorder',st().routines[0].id==='r2',st().routines.map(r=>r.id));
+  await tap('[data-a="mv"][data-l="routines"][data-i="1"][data-d="-1"]');await tap('[data-a="ord"]');
+});
+await step('alternate',async()=>{
+  await tap('[data-tab="home"]');await tap('[data-a="pick"][data-id="r2"]',400);
+  ok('alt choice shown before start',$$('.hero [data-a="alt-plan"]').length===2,$$('.hero [data-a="alt-plan"]').length);
+  await tap('.hero [data-a="alt-plan"][data-ex="rack-pull"]',300);
+  const r2=st().routines.find(r=>r.id==='r2');ok('alt choosing half makes it the plan',r2.items[0].ex==='rack-pull'&&r2.items[0].alternate&&r2.items[0].alternate.ex==='deadlift',JSON.stringify(r2.items[0]).slice(0,120));
+  await tap('[data-a="start"]',700);ok('alt workout starts with the half',st().active.items[0].ex==='rack-pull');
+  ok('alt switch shown in workout',$$('#workout [data-a="alt-now"]').length===2);
+  await tap('#workout [data-a="alt-now"][data-ex="deadlift"]',400);ok('alt switched to floor pull for today',st().active.items[0].ex==='deadlift'&&st().active.items[0].alt===1);
+  await tap('#workout [data-a="done"]',300);ok('alt switch hidden after a set',$$('#workout [data-a="alt-now"]').length===0);
+  await tap('[data-a="end"]',450);await tap('[data-a="finish"]',2000);
+  const r=st().routines.find(x=>x.id==='r2');note('ALT after finishing a floor-pull session, plan main is',r.items[0].ex+' / alternate '+(r.items[0].alternate||{}).ex);
+  await tap('[data-a="sum-close"]',500);
+});
+await step('suggest+match',async()=>{
+  await tap('[data-a="pick"][data-id="r3"]',400);await tap('[data-a="start"]',700);
+  let w=lw();ok('7 starts at last weights (no auto raise)',w.every(x=>x===w[0])&&w[0]===47.5,w);
+  ok('7 suggestion offered',!!q('[data-a="sug"]')&&/Apply/i.test(q('[data-a="sug"]').textContent));
+  await tap('[data-a="sug"]');w=lw();ok('7 apply raises open sets',w.every(x=>x===50),w);
+  await tap('[data-a="sug"]');w=lw();ok('7 undo restores',w.every(x=>x===47.5),w);
+  await tap('[data-a="step"][data-f="w"][data-d="1"]');await tap('#workout [data-a="done"]',400);w=lw();
+  ok('7 changed set leaves later sets alone',w[0]===50&&w.slice(1).every(x=>x===47.5),w);
+  ok('7 same-as-last-set offered',!!q('[data-a="match"]'));await tap('[data-a="match"]');w=lw();ok('7 match applies',w.every(x=>x===50),w);
+});
+await step('rest',async()=>{
+  ok('3 rest counts up from 0',/^0:0\d$/.test(q('#rest-t').textContent)&&q('#rest-lbl').textContent==='REST',q('#rest-t').textContent);
+  await wait(3200);ok('3 rest keeps counting up',/^0:0[3-9]$/.test(q('#rest-t').textContent),q('#rest-t').textContent);
+  ok('3 signal mark and buttons present',!!q('#rest-mark')&&!!q('[data-a="rest-reset"]')&&!!q('[data-a="rest-close"]'));
+  await tap('[data-a="rest-reset"]');ok('3 reset to 0',/^0:0[0-1]$/.test(q('#rest-t').textContent),q('#rest-t').textContent);
+  await tap('[data-a="rest-close"]');ok('3 close hides',!q('#rest-dock').classList.contains('on'));
+});
+await step('edit sets',async()=>{
+  await tap('[data-a="edit-sets"]');const n=st().active.items[0].sets.length;await tap('[data-a="set-del"][data-i="0"]');
+  ok('4 delete a completed set',st().active.items[0].sets.length===n-1&&!st().active.items[0].sets[0].done);
+  await tap('[data-a="set-del"][data-i="1"]');ok('4 delete a planned set',st().active.items[0].sets.length===n-2);await tap('[data-a="edit-sets"]');
+});
+await step('order',async()=>{
+  await tap('.w-nav [data-a="ov"]',500);await tap(top+'[data-a="mv"][data-l="session"][data-i="1"][data-d="1"]');
+  let a=st().active;ok('5 workout arrows reorder, current stays',a.items[2].ex==='side-raise'&&a.cur===0,a.items.map(x=>x.ex));
+  await tap(top+'[data-a="mv"][data-l="session"][data-i="0"][data-d="1"]');a=st().active;ok('5 moving current keeps it current',a.items[1].ex==='ohp'&&a.cur===1);
+  await closeTop();
+});
+await step('reopen',async()=>{
+  await tap('#workout [data-a="done"]',300);const b=st(),n=b.sessions.length,nx=b.nextId,sig=JSON.stringify(b.active.items.map(x=>x.sets.map(t=>[t.done?1:t.skip?2:0,t.w])));
+  await tap('[data-a="end"]',450);await tap('[data-a="finish"]',2000);const sid=st().sessions[st().sessions.length-1].id;
+  ok('2 summary offers Back to workout',!!q('#summary [data-a="reopen"]'));
+  await tap('#summary [data-a="reopen"]',800);const a=st();
+  ok('2 back in the workout as it was',a.active&&JSON.stringify(a.active.items.map(x=>x.sets.map(t=>[t.done?1:t.skip?2:0,t.w])))===sig&&a.sessions.length===n&&a.deleted.includes(sid)&&a.nextId===nx);
+  await tap('[data-a="end"]',450);await tap('[data-a="finish"]',2000);ok('2 finishing again saves one session',st().sessions.length===n+1);
+  await tap('[data-a="sum-close"]',500);
+});
+await step('max',async()=>{
+  const nx=st().nextId;await tap('[data-a="other"]',500);await tap(top+'[data-a="lib"][data-kind="max"]',500);await type('#lib-q','ベンチ');
+  await tap('#lib-list [data-a="lib-pick"][data-ex="bench"]',800);const a=st().active,s=a.items[0].sets;
+  ok('6 max challenge: warm-ups then an opener',a.kind==='max'&&s.filter(t=>t.wu).length>=3&&s[s.length-1].at===1,s.map(t=>(t.at?'A':'')+t.w+'x'+t.r).join(' '));
+  for(let i=0;i<s.length-1;i++)await tap('#workout [data-a="done"]',150);
+  ok('6 attempt has Missed / Made it',!!q('[data-a="miss"]'));await tap('#workout [data-a="done"]',500);
+  ok('6 new max shows the band',q('#pr').classList.contains('on'));await wait(2500);
+  await tap('[data-a="attempt"]',300);await tap('[data-a="miss"]',300);await tap('#workout [data-a="finish"]',2000);
+  const z=st(),ms=z.sessions[z.sessions.length-1];ok('6 tested max saved',(z.maxes.bench||[]).some(m=>m.sid===ms.id)&&ms.kind==='max'&&(ms.items[0].miss||[]).length===1);
+  ok('6 rotation unchanged',z.nextId===nx);ok('6 summary shows max',!!q('#summary .kv.max'));await tap('[data-a="sum-close"]',500);
+});
+await step('custom',async()=>{
+  const nx=st().nextId,nr=st().routines.length;await tap('[data-a="other"]',500);await tap(top+'[data-a="custom"]',600);
+  ok('8 start disabled until a pick',q('#custom-go').disabled);
+  await type('#lib-q','ハーフ');await tap('#lib-list [data-a="lib-pick"][data-ex="rack-pull"]');await type('#lib-q','face');await tap('#lib-list [data-a="lib-pick"][data-ex="face-pull"]');
+  await tap('#custom-go',800);const a=st().active;ok('8 custom day starts with picks',a.kind==='custom'&&a.items.map(x=>x.ex).join()==='rack-pull,face-pull');
+  for(let g=0;g<20;g++){if(q('#workout [data-a="done"]'))await tap('#workout [data-a="done"]',80);else if(q('#workout [data-a="next-ex"]'))await tap('#workout [data-a="next-ex"]',80);else break;}
+  await tap('#workout [data-a="finish"]',2000);ok('8 rotation unchanged',st().nextId===nx);
+  await tap('[data-a="save-routine"]',700);ok('8 saved as routine',st().routines.length===nr+1);await closeTop();await tap('[data-a="sum-close"]',500);
+});
+ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
+document.title='SELFTEST '+(fails?'FAIL':'PASS');
+const pre=document.createElement('pre');pre.id='selftest-out';pre.textContent=JSON.stringify({fails,results:R});document.body.appendChild(pre);
+})();
+'''
+i=h.index('<script>')
+h=h[:i]+pre+h[i:]
+j=h.rindex('</body>')
+h=h[:j]+'<script>/*selftest driver*/var __KEY='+json.dumps(KEY)+';'+DRIVER+'</script>'+h[j:]
+open(out,'w',encoding='utf-8').write(h)
+print('selftest written',out,'key',KEY)
