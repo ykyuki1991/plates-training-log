@@ -262,8 +262,9 @@ svg{display:block;flex:none}
 .hint.on{box-shadow:inset 0 0 0 1px var(--line-2)}
 .hint.on .hb{background:none;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-2)}
 .hint:active{transform:scale(.98)}
-.hint .num{font-size:16px;color:var(--day)}
+.hint .num{font-size:16px;color:var(--day);white-space:nowrap}
 .hint svg{color:var(--day)}
+.hold{margin-top:14px}
 .sets{margin-top:16px;display:flex;flex-direction:column}
 .set{display:flex;align-items:center;gap:14px;width:100%;height:50px;padding:0 2px;border-bottom:1px solid var(--line)}
 .set .ix{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;flex:none;font-stretch:68%;font-weight:700;font-size:14px}
@@ -280,6 +281,8 @@ svg{display:block;flex:none}
 .set.edit{height:54px}
 .set.edit button.x{color:var(--red);margin-right:-8px}
 .set.edit>.lbl{margin-left:auto}
+.set.edit .wu-tog{width:34px;height:34px;padding:0;justify-content:center;letter-spacing:0;font-size:12px;border-radius:8px}
+@media (max-width:359px){.set.edit{gap:6px}.set.edit .wu-tog{width:30px}}
 .sets.editing{box-shadow:inset 3px 0 0 -1px var(--red);padding-left:10px;margin-left:-10px}
 .set.skip .ix{box-shadow:inset 0 0 0 1px var(--line)}
 .set.skip .val{text-decoration:line-through;text-decoration-thickness:1px}
@@ -335,7 +338,8 @@ svg{display:block;flex:none}
 .match:active{background:var(--raise)}
 #live.go{scroll-margin:14px;margin-top:16px}
 .set-tools{display:flex;justify-content:space-between;margin-top:4px}
-.set-tools button{height:44px;padding:0 2px}
+.set-tools button{height:44px;padding:0 2px;white-space:nowrap}
+@media (max-width:359px){.set-tools button{font-size:9.5px;letter-spacing:.02em}}
 .rest-dock{flex:none;overflow:hidden;max-height:0;padding:0 12px;transition:max-height .36s var(--ease)}
 .rest-dock.on{max-height:140px}
 .rest{margin:6px 0 calc(12px + env(safe-area-inset-bottom,0px));border-radius:18px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line-2),inset 0 1px 0 rgba(255,255,255,.12);padding:12px 12px 14px 16px;transition:box-shadow .3s}
@@ -464,6 +468,7 @@ svg{display:block;flex:none}
 .tgt{display:flex;align-items:center;gap:6px;color:var(--ink-3);font-size:14px;flex:none}
 .tgt button{min-width:44px;height:42px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line-2);font-stretch:68%;font-weight:700;font-size:23px;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums;padding:0 6px}
 .tgt button.s{min-width:36px;font-size:17px;color:var(--ink-2)}
+.tgt button.s[aria-pressed="true"]{background:var(--alloy);color:#000;box-shadow:inset 0 1px 0 #fff}
 button.x{width:36px;height:42px;display:grid;place-items:center;color:var(--ink-3);flex:none}
 button.x:disabled{opacity:.18}
 .x.mv{width:34px;color:var(--ink-2)}
@@ -946,8 +951,10 @@ const restFor=ex=>({start:Date.now(),ex,signal:exSetting(ex,'rest')});
 const nm=x=>(LIBMAP[x.ex]&&LIBMAP[x.ex].name)||(S.custom.find(c=>c.id===x.ex)||{}).name||x.name||'Exercise';
 const nj=x=>exInfo(x.ex).ja||'';
 const e1=(w,r)=>r<=0?0:(r===1?w:w*(1+r/30));
-const vol=s=>s.items.reduce((a,x)=>a+x.sets.reduce((b,t)=>b+t.w*t.r,0),0);
-const setCount=s=>s.items.reduce((a,x)=>a+x.sets.length,0);
+/* warm-ups stay in the log but never count as work; the ladder of a max test is part of the test, so its numbers stay as they were */
+const work=x=>x.max?x.sets:x.sets.filter(t=>!t.wu);
+const vol=s=>s.items.reduce((a,x)=>a+work(x).reduce((b,t)=>b+t.w*t.r,0),0);
+const setCount=s=>s.items.reduce((a,x)=>a+work(x).length,0);
 const fw=w=>String(round2(w));
 const f1=n=>String(Math.round(n*10)/10);
 const fmtKg=n=>Math.round(n).toLocaleString('en-US');
@@ -968,12 +975,14 @@ const ago=ts=>{const d=days(ts);return d<=0?'TODAY':d+'D AGO';};
 const jaAgo=ts=>{const d=days(ts);return d<=0?'今日':d===1?'昨日':d+'日前';};
 const mins=s=>Math.max(1,Math.round((s.end-s.start)/6e4));
 const setTxt=t=>t.w>0?`${fw(t.w)}×${t.r}`:`BW×${t.r}`;
-const jaSets=sets=>sets.map(t=>(t.w>0?`${fw(t.w)}kg×${t.r}回`:`自重×${t.r}回`)+(t.rpe?`（RPE${t.rpe}）`:'')).join('、');
+const jaSets=sets=>sets.map(t=>(t.wu?'ウォームアップ ':'')+(t.w>0?`${fw(t.w)}kg×${t.r}回`:`自重×${t.r}回`)+(t.rpe?`（RPE${t.rpe}）`:'')).join('、');
 const wr=t=>`${t.w>0?`${fw(t.w)}<span class="lbl">KG</span><span class="x">×</span>`:`BW<span class="x">×</span>`}${t.r}`;
 const open=t=>!t.done&&!t.skip;
+/* working sets count 1, 2, 3 and warm-ups W1, W2 */
+const setNo=(x,i)=>{if(x.max)return String(i+1);const wu=!!x.sets[i].wu;return (wu?'W':'')+x.sets.slice(0,i+1).filter(t=>!!t.wu===wu).length;};
 /* a max test is a few heavy singles, so the next normal session is built from the last normal one */
-function lastPerf(ex,before=Infinity,noMax){for(let i=S.sessions.length-1;i>=0;i--){const s=S.sessions[i];if(s.start>=before||(noMax&&s.kind==='max'))continue;const x=s.items.find(y=>y.ex===ex);if(x&&x.sets.length)return {s,it:x};}return null;}
-function bestBefore(ex,before=Infinity){const b={e:0,w:0,r:0,n:0,wr:0,te:0,tw:0};for(const s of S.sessions){if(s.start>=before)continue;const x=s.items.find(y=>y.ex===ex);if(!x)continue;b.n++;for(const t of x.sets){const e=e1(t.w,t.r);if(e>b.e){b.e=e;b.te=s.start;}if(t.w>b.w||(t.w===b.w&&t.r>b.wr)){if(t.w>b.w)b.tw=s.start;b.w=t.w;b.wr=t.r;}b.r=Math.max(b.r,t.r);}}return b;}
+function lastPerf(ex,before=Infinity,noMax){for(let i=S.sessions.length-1;i>=0;i--){const s=S.sessions[i];if(s.start>=before||(noMax&&s.kind==='max'))continue;const x=s.items.find(y=>y.ex===ex);if(x&&work(x).length)return {s,it:x};}return null;}
+function bestBefore(ex,before=Infinity){const b={e:0,w:0,r:0,n:0,wr:0,te:0,tw:0};for(const s of S.sessions){if(s.start>=before)continue;const x=s.items.find(y=>y.ex===ex);if(!x)continue;const ws=work(x);if(x.sets.length&&!ws.length)continue;b.n++;for(const t of ws){const e=e1(t.w,t.r);if(e>b.e){b.e=e;b.te=s.start;}if(t.w>b.w||(t.w===b.w&&t.r>b.wr)){if(t.w>b.w)b.tw=s.start;b.w=t.w;b.wr=t.r;}b.r=Math.max(b.r,t.r);}}return b;}
 const maxOf=ex=>(S.maxes[ex]||[]).reduce((m,x)=>Math.max(m,x.w||0),0);
 const repMaxOf=ex=>(S.maxes[ex]||[]).reduce((m,x)=>x.w?m:Math.max(m,x.r||0),0);
 const curRoutine=()=>S.routines.find(r=>r.id===(U.pick||S.nextId))||S.routines[0]||null;
@@ -994,9 +1003,11 @@ function streak(){
 function recalcPR(){
   const best=new Map(),now=Date.now();let n=0;
   for(const s of S.sessions){let dirty=false;
-    for(const x of s.items){let b=best.get(x.ex);const had=!!b;if(!b){b={e:0,r:0};best.set(x.ex,b);}
+    for(const x of s.items){const ws=work(x);if(ws.length<x.sets.length)for(const t of x.sets)if(t.wu&&t.pr){delete t.pr;dirty=true;}
+      if(x.sets.length&&!ws.length)continue;
+      let b=best.get(x.ex);const had=!!b;if(!b){b={e:0,r:0};best.set(x.ex,b);}
       const be=b.e,br=b.r;let se=0,sr=0;
-      for(const t of x.sets){let pr=0;const c=e1(t.w,t.r);
+      for(const t of ws){let pr=0;const c=e1(t.w,t.r);
         if(had){if(t.w>0){if(c>be+.05&&c>se)pr=1;}else if(be===0&&t.r>br&&t.r>sr)pr=1;}
         se=Math.max(se,c);sr=Math.max(sr,t.r);
         if(!!t.pr!==!!pr){dirty=true;if(pr)t.pr=1;else delete t.pr;}
@@ -1004,8 +1015,13 @@ function recalcPR(){
     if(dirty){s.at=now;n++;cloudQueue('s_'+s.id);}}
   return n;
 }
+/* the same flags for the workout in progress, after a logged set is marked or unmarked as a warm-up */
+function livePR(a,x){const b=bestBefore(x.ex,a.start);let se=0,sr=0;
+  for(const t of x.sets){if(!t.done)continue;delete t.pr;if(t.wu)continue;const c=e1(t.w,t.r);
+    if(b.n&&(t.w>0?c>b.e+.05&&c>se:b.e===0&&t.r>b.r&&t.r>sr))t.pr=1;
+    se=Math.max(se,c);sr=Math.max(sr,t.r);}}
 /* what a finished session holds, to tell whether it changed after the finish */
-const sigOf=s=>JSON.stringify(s.items.map(x=>[x.ex,x.sets.map(t=>[t.w,t.r,t.rpe||0])]));
+const sigOf=s=>JSON.stringify(s.items.map(x=>[x.ex,x.sets.map(t=>t.wu&&!x.max?[t.w,t.r,t.rpe||0,1]:[t.w,t.r,t.rpe||0])]));
 /* Keep measured MAX entries in sync with the successful attempts they came from.
    Manual/imported MAX entries have no session id and remain independent. */
 function syncSessionMax(state,s){
@@ -1024,11 +1040,14 @@ function goalInfo(ex){
   return {ex,g,cur,p:span>0?Math.max(.03,Math.min(1,(cur-from)/span)):1,hit:cur>=g.target-1e-9,name:inf.name,ja:inf.ja||'',unit:r?'REPS':'KG',uja:r?'回':'kg',lbl:r?'Best reps':'Est. 1RM',lja:r?'最高回数':'推定1RM'};
 }
 /* what to load next time, told the same way the next session will actually be built */
+/* every rep made at RPE 9.5 or 10 means little or nothing was left, so the weight holds; sets without an RPE are judged on reps alone */
+const RPE_FULL=9.5,topRpe=ws=>ws.reduce((m,t)=>Math.max(m,t.rpe||0),0),rpeJa=v=>`RPE ${v}${RPEJA[v]?`＝${RPEJA[v]}`:''}`;
 function suggest(x,reps,n){
-  if(!reps||!x.sets.length)return null;const w=x.sets[0].w,step=exSetting(x.ex,'step'),all=x.sets.length>=(n||1)&&x.sets.every(t=>t.r>=reps);
-  if(w>0)return all?{up:1,txt:`${fw(round2(w+step))}`,unit:'KG',note:`Suggest +${step} KG`,ja:`全セット${reps}回を達成。次回は +${step}kg（${fw(round2(w+step))}kg）を提案します。重さは次回、APPLYを押したときだけ上がります`}
+  const ws=work(x);if(!reps||!ws.length)return null;const w=ws[0].w,step=exSetting(x.ex,'step'),all=ws.length>=(n||1)&&ws.every(t=>t.r>=reps),rpe=all?topRpe(ws):0,by=rpe?` · RPE ${rpe}`:'',bj=rpe?`（${rpeJa(rpe)}）`:'';
+  if(rpe>=RPE_FULL)return {up:0,txt:w>0?fw(w):String(reps),unit:w>0?'KG':'REPS',note:`Hold${by}`,ja:`全セット${reps}回を達成${bj}。余力がほとんどなかったので、次回も ${w>0?fw(w)+'kg':reps+'回'} のままをすすめます`};
+  if(w>0)return all?{up:1,txt:`${fw(round2(w+step))}`,unit:'KG',note:`Suggest +${step} KG${by}`,ja:`全セット${reps}回を達成${bj}。次回は +${step}kg（${fw(round2(w+step))}kg）を提案します。重さは次回、APPLYを押したときだけ上がります`}
     :{up:0,txt:fw(w),unit:'KG',note:`Hold · ${reps} reps`,ja:`次回も ${fw(w)}kg のまま、全セット${reps}回をねらう`};
-  return all?{up:1,txt:String(reps+1),unit:'REPS',note:'Suggest +1 rep',ja:`全セット${reps}回を達成。次回は${reps+1}回をねらう`}:{up:0,txt:String(reps),unit:'REPS',note:'Hold',ja:`次回も${reps}回をねらう`};
+  return all?{up:1,txt:String(reps+1),unit:'REPS',note:`Suggest +1 rep${by}`,ja:`全セット${reps}回を達成${bj}。次回は${reps+1}回をねらう`}:{up:0,txt:String(reps),unit:'REPS',note:'Hold',ja:`次回も${reps}回をねらう`};
 }
 const useCount=()=>{const c={};S.sessions.forEach(s=>s.items.forEach(x=>{c[x.ex]=(c[x.ex]||0)+1;}));return c;};
 
@@ -1074,16 +1093,18 @@ function fit(){
 /* ── session building ── */
 /* the session starts at last time's weights; a heavier load is only offered, never put on the bar unasked */
 function buildItem(ex,nSets,reps){
-  const info=exInfo(ex),last=lastPerf(ex,Infinity,true),step=exSetting(ex,'step'),sets=[];let sug=null;
+  const info=exInfo(ex),last=lastPerf(ex,Infinity,true),step=exSetting(ex,'step'),sets=[];let sug=null,rpe=0;
   const ls=last?last.it.sets.filter(t=>!t.wu):[];
   if(ls.length){
-    if(ls.length>=nSets&&ls.every(t=>t.r>=reps)&&ls[0].w>0)sug=step;
+    if(ls.length>=nSets&&ls.every(t=>t.r>=reps)&&ls[0].w>0){rpe=topRpe(ls);if(rpe<RPE_FULL)sug=step;}
     for(let i=0;i<nSets;i++){const b=ls[Math.min(i,ls.length-1)],w=round2(b.w);sets.push({w,r:b.w>0?reps:Math.max(reps,b.r),done:false,pw:w});}
   }else{const w=startW(ex);for(let i=0;i<nSets;i++)sets.push({w,r:reps,done:false,pw:w});}
-  return {ex,name:info.name,reps,sug,sugOn:false,sets};
+  const o={ex,name:info.name,reps,sug,sugOn:false,sets};if(rpe)o.sugRpe=rpe;return o;
 }
 /* an exercise added on the day: as many sets and reps as last time, else 3 × 10 */
 function addItem(ex){const lp=lastPerf(ex,Infinity,true);return buildItem(ex,lp?Math.max(1,Math.min(8,lp.it.sets.filter(t=>!t.wu).length||3)):3,(lp&&lp.it.reps)||10);}
+/* share of the working weight, and reps, for each warm-up added by hand */
+const WARM=[[.5,8],[.7,5],[.85,3],[.9,1]];
 /* a max test: a warm-up ladder from the current best, then an opener at about that best; each further attempt is added by hand */
 const rdTo=(v,u)=>round2(Math.round(v/u)*u);
 function maxItem(ex){
@@ -1102,6 +1123,7 @@ function buildRoutineItem(plan){
     Number.isFinite(plan.initialWeight)&&(!previous||previous.s.id.startsWith('liftlog-'))?plan.initialWeight:null;
   if(weight!==null){
     item.sug=null;
+    delete item.sugRpe;
     for(const set of item.sets){
       set.w=weight;
       set.pw=weight;
@@ -1358,7 +1380,7 @@ growth(){
   if(!st.length)return h+`<div class="blank"><b${j('まだ記録がありません')}>No data yet</b><span${j('トレーニングを記録すると、ここに実績が並びます')}>Your lifts appear here after the first session.</span></div>`;
   if(U.gtab==='body'){
     const now=Date.now(),from=sod(now)-27*DAY,cnt={},vv={};let tot=0;
-    S.sessions.filter(s=>s.start>=from).forEach(s=>s.items.forEach(x=>{const p=exInfo(x.ex).part||'OTHER';cnt[p]=(cnt[p]||0)+x.sets.length;vv[p]=(vv[p]||0)+x.sets.reduce((a,t)=>a+t.w*t.r,0);tot+=x.sets.length;}));
+    S.sessions.filter(s=>s.start>=from).forEach(s=>s.items.forEach(x=>{const p=exInfo(x.ex).part||'OTHER',ws=work(x);cnt[p]=(cnt[p]||0)+ws.length;vv[p]=(vv[p]||0)+ws.reduce((a,t)=>a+t.w*t.r,0);tot+=ws.length;}));
     const keys=[...PARTS,'OTHER'].filter(p=>cnt[p]),mx=Math.max(1,...keys.map(p=>cnt[p]));
     const w0=wk0(now),wks=[];for(let i=7;i>=0;i--){const a=w0-i*7*DAY;wks.push({a,v:S.sessions.filter(s=>s.start>=a&&s.start<a+7*DAY).reduce((n,s)=>n+vol(s),0),n:wkCount(a)});}
     const wm=Math.max(1,...wks.map(w=>w.v));
@@ -1398,9 +1420,9 @@ menus(){
 };
 function sessRow(s){const d=new Date(s.start);
   return `<button class="row" data-a="sess" data-id="${s.id}" style="--c:${col(s.color)}"${j(`${jaDate(s.start)}　${s.ja||s.name}　${s.items.length}種目 ${setCount(s)}セット　総量${fmtKg(vol(s))}kg　${mins(s)}分`)}><span class="row-date"><b class="num">${p2(d.getDate())}</b><i class="lbl">${WD[d.getDay()]}</i></span><span class="row-main"><b><i class="mk"></i>${esc(s.name)}</b><span class="lbl">${p2(s.items.length)} EX&nbsp;&nbsp;&nbsp;${setCount(s)} SETS</span></span><span class="row-stat"><b><span class="num">${fmtKg(vol(s))}</span><i class="lbl">KG</i></b><span class="lbl">${mins(s)} MIN</span></span></button>`;}
-function exStats(){const m=new Map();for(const s of S.sessions)for(const x of s.items){if(!x.sets.length)continue;let o=m.get(x.ex);if(!o){o={ex:x.ex,name:nm(x),ja:nj(x),pts:[]};m.set(x.ex,o);}
-  const top=x.sets.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)?t:b,x.sets[0]);
-  o.pts.push({t:s.start,e:e1(top.w,top.r),w:Math.max(...x.sets.map(t=>t.w)),r:Math.max(...x.sets.map(t=>t.r)),v:x.sets.reduce((a,t)=>a+t.w*t.r,0),n:x.sets.reduce((a,t)=>a+t.r,0),sets:x.sets,note:x.note||''});}
+function exStats(){const m=new Map();for(const s of S.sessions)for(const x of s.items){const ws=work(x);if(!ws.length)continue;let o=m.get(x.ex);if(!o){o={ex:x.ex,name:nm(x),ja:nj(x),pts:[]};m.set(x.ex,o);}
+  const top=ws.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)?t:b,ws[0]);
+  o.pts.push({t:s.start,e:e1(top.w,top.r),w:Math.max(...ws.map(t=>t.w)),r:Math.max(...ws.map(t=>t.r)),v:ws.reduce((a,t)=>a+t.w*t.r,0),n:ws.reduce((a,t)=>a+t.r,0),k:ws.length,sets:x.sets,note:x.note||''});}
   return [...m.values()].sort((a,b)=>b.pts[b.pts.length-1].t-a.pts[a.pts.length-1].t);}
 const MODES={e:{unit:'KG',label:'Est. 1RM',ja:'推定1RM（1回だけ挙げられる重さの目安）',uja:'kg',f:p=>round2(p.e)},w:{unit:'KG',label:'Top weight',ja:'最高重量',uja:'kg',f:p=>p.w},r:{unit:'REPS',label:'Best reps',ja:'最高回数',uja:'回',f:p=>p.r},v:{unit:'KG',label:'Volume',ja:'トレーニング量（重量×回数の合計）',uja:'kg',f:p=>Math.round(p.v)},n:{unit:'REPS',label:'Total reps',ja:'合計回数',uja:'回',f:p=>p.n}};
 function metric(o,mode){const bw=o.pts.every(p=>p.w===0),k=mode&&MODES[mode]?mode:(bw?'r':'e'),m=MODES[k];return Object.assign({k,bw,vals:o.pts.map(m.f)},m);}
@@ -1437,19 +1459,21 @@ function renderWorkout(){
     const mx=!!x.max,bw=mx&&x.sets.every(t=>t.w===0),last=lastPerf(x.ex,a.start,!mx),ai=edit?-1:x.sets.findIndex(open),name=nm(x),nl=name.length;
     const nWu=x.sets.filter(t=>t.wu).length,b0=mx?bestBefore(x.ex,a.start):null,tested=mx?(bw?repMaxOf(x.ex):maxOf(x.ex)):0;
     /* in a max test the warm-ups count 1, 2, 3 and the attempts A1, A2 */
-    const lab=i=>{const t=x.sets[i];if(!mx)return String(i+1);const n=x.sets.slice(0,i+1).filter(q=>!!q.at===!!t.at).length;return t.at?'A'+n:String(n);};
+    const lab=i=>{const t=x.sets[i];if(!mx)return setNo(x,i);const n=x.sets.slice(0,i+1).filter(q=>!!q.at===!!t.at).length;return t.at?'A'+n:String(n);};
+    /* until the first working set is logged: warm-ups can be added and the suggestion still applies */
+    const fresh=!mx&&!x.sets.some(t=>t.done&&!t.wu);
     const kindJa=t=>t.at?'試技':t.wu?'ウォームアップ':'';
     const rows=x.sets.map((t,i)=>{
-      const tj=(t.w>0?`${fw(t.w)}kg × ${t.r}回`:`自重 × ${t.r}回`),nm2=`${kindJa(t)}${mx?lab(i):i+1+'セット目'}`;
-      if(edit)return `<div class="set edit${t.done?' done':t.skip?' skip':' todo'}"${j(`${nm2}：${tj}（×で削除）`)}><span class="ix">${t.done?ic('check',15,2.6):lab(i)}</span><span class="val">${wr(t)}</span><span class="lbl">${t.done?'Done':t.miss?'Missed':t.skip?'Skipped':t.wu?'Warm-up':t.at?'Attempt':''}</span><button class="x" data-a="set-del" data-i="${i}" aria-label="Delete set ${i+1}"${j('このセットを削除')}>${ic('close',17)}</button></div>`;
-      if(t.done)return `<button class="set done${U.fresh===i?' fresh':''}${t.wu?' wu':''}" data-a="undo" data-i="${i}" aria-label="Edit set ${i+1}"${j(`${nm2}：${tj}${t.rpe?`　RPE ${t.rpe}（${RPEJA[t.rpe]}）`:''}（タップで未完了にもどす）${t.nm?'　MAX更新':t.pr?'　自己ベスト更新':''}`)}><span class="ix">${ic('check',15,2.6)}</span><span class="val">${wr(t)}${t.rpe?`<span class="lbl rp">RPE ${t.rpe}</span>`:''}</span>${t.nm?'<span class="pr">MAX</span>':t.pr?'<span class="pr">PR</span>':''}</button>`;
+      const tj=(t.w>0?`${fw(t.w)}kg × ${t.r}回`:`自重 × ${t.r}回`),nm2=mx?kindJa(t)+lab(i):t.wu?kindJa(t)+lab(i).slice(1):lab(i)+'セット目';
+      if(edit)return `<div class="set edit${t.done?' done':t.skip?' skip':' todo'}"${j(`${nm2}：${tj}（×で削除）`)}><span class="ix">${t.done?ic('check',15,2.6):lab(i)}</span><span class="val">${wr(t)}</span><span class="lbl">${t.done?'Done':t.miss?'Missed':t.skip?'Skipped':t.wu?'Warm-up':t.at?'Attempt':''}</span>${mx?'':`<button class="chip wu-tog" data-a="set-wu" data-i="${i}" aria-pressed="${!!t.wu}" aria-label="Warm-up"${j(t.wu?'ウォームアップの印を外す（通常のセットに戻す）':'このセットをウォームアップにする（総量・自己ベスト・増量提案に数えない）')}>W</button>`}<button class="x" data-a="set-del" data-i="${i}" aria-label="Delete set ${i+1}"${j('このセットを削除')}>${ic('close',17)}</button></div>`;
+      if(t.done)return `<button class="set done${U.fresh===i?' fresh':''}${t.wu?' wu':''}" data-a="undo" data-i="${i}" aria-label="Edit set ${i+1}"${j(`${nm2}：${tj}${t.rpe?`　RPE ${t.rpe}（${RPEJA[t.rpe]}）`:''}（タップで未完了にもどす）${t.nm?'　MAX更新':t.pr?'　自己ベスト更新':''}`)}><span class="ix">${ic('check',15,2.6)}</span><span class="val">${wr(t)}${t.rpe?`<span class="lbl rp">RPE ${t.rpe}</span>`:''}</span>${t.nm?'<span class="pr">MAX</span>':t.pr?'<span class="pr">PR</span>':t.wu&&!mx?'<span class="lbl">Warm-up</span>':''}</button>`;
       if(t.skip)return `<button class="set skip" data-a="unskip" data-i="${i}" aria-label="Restore set ${i+1}"${j(`${nm2}：${t.miss?'失敗':'スキップ'}（タップで元にもどす）`)}><span class="ix">${lab(i)}</span><span class="val">${wr(t)}</span><span class="lbl">${t.miss?'Missed':'Skipped'}</span></button>`;
       if(i===ai){
         const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();
-        const match=!mx&&pd&&pd.w!==t.w&&t.w===t.pw?`<button class="match" data-a="match"${j(`残りのセットを、前のセットと同じ ${pd.w>0?fw(pd.w)+'kg':'自重'} にする`)}>${ic('swap',14)}<span>Same as last set</span><b class="num">${pd.w>0?fw(pd.w):'BW'}</b><span class="lbl">${pd.w>0?'KG':''}</span></button>`:'';
-        const hd=!mx?`<span class="lbl"${j(`${x.sets.length}セット中の${i+1}セット目`)}>Set <b>${p2(i+1)}</b> / ${p2(x.sets.length)}</span><span class="lbl"${j(`目標 ${x.reps}回`)}>Target <b>${x.reps}</b> reps</span>`
+        const match=!mx&&!t.wu&&pd&&pd.w!==t.w&&t.w===t.pw?`<button class="match" data-a="match"${j(`残りのセットを、前のセットと同じ ${pd.w>0?fw(pd.w)+'kg':'自重'} にする`)}>${ic('swap',14)}<span>Same as last set</span><b class="num">${pd.w>0?fw(pd.w):'BW'}</b><span class="lbl">${pd.w>0?'KG':''}</span></button>`:'';
+        const hd=!mx&&!t.wu?`<span class="lbl"${j(`${x.sets.length-nWu}セット中の${lab(i)}セット目`)}>Set <b>${p2(+lab(i))}</b> / ${p2(x.sets.length-nWu)}</span><span class="lbl"${j(`目標 ${x.reps}回`)}>Target <b>${x.reps}</b> reps</span>`
           :t.at?`<span class="lbl hot"${j(`試技${lab(i).slice(1)}回目（${bw?'最大回数':'1回の最大重量'}に挑戦）`)}>Attempt <b>${p2(+lab(i).slice(1))}</b></span><span class="lbl"${j(tested?`これまでのMAX：${fw(tested)}${bw?'回':'kg'}`:'まだMAXの記録はありません')}>${bw?'Max reps':'Max'} <b>${tested?fw(tested):'—'}</b>${bw||!tested?'':' kg'}</span>`
-          :`<span class="lbl"${j(`ウォームアップ ${nWu}セット中の${lab(i)}セット目`)}>Warm-up <b>${p2(+lab(i))}</b> / ${p2(nWu)}</span><span class="lbl"${j(`${t.r}回`)}><b>${t.r}</b> ${t.r===1?'rep':'reps'}</span>`;
+          :`<span class="lbl"${j(`ウォームアップ ${nWu}セット中の${lab(i).replace('W','')}セット目`)}>Warm-up <b>${p2(+lab(i).replace('W',''))}</b> / ${p2(nWu)}</span><span class="lbl"${j(`${t.r}回`)}><b>${t.r}</b> ${t.r===1?'rep':'reps'}</span>`;
         const go=t.at?`<div class="go-split"><button class="btn line miss" data-a="miss"${j('失敗（挙がらなかった）')}>Missed</button><button class="go bar-btn" data-a="done"${j('成功（挙がった）')}>${ic('check',20,2.6)}Made it</button></div>`
           :`<button class="go bar-btn" data-a="done"${j('完了（このセットを記録して休憩へ）')}>${ic('check',20,2.6)}Done</button>`;
         return `<div class="live${U.hit?' hit':''}${t.at?' att':''}" id="live"><div class="live-head">${hd}</div>${match}
@@ -1471,7 +1495,8 @@ function renderWorkout(){
     }
     const prev=mx?`<div class="w-prev"${j(bw?`これまでの最高回数：${Math.max(b0.r,tested)}回`:`推定1RM ${f1(b0.e)}kg　実測MAX ${tested?fw(tested)+'kg':'記録なし'}`)}>${bw?`<span class="lbl">Best reps</span><span class="num">${Math.max(b0.r,tested)||'—'}</span>`:`<span class="lbl">Est. 1RM</span><span class="num">${b0.e?f1(b0.e):'—'}</span><span class="lbl">Tested</span><span class="num">${tested?fw(tested):'—'}</span>`}</div>`
       :`<div class="w-prev"${j(last?`前回 ${jaDate(last.s.start)}：${jaSets(last.it.sets)}`:'はじめての種目')}>${last?`<span class="lbl">Last ${fmtDate(last.s.start)}</span>${last.it.sets.filter(t=>!t.wu).map(t=>`<span class="num">${setTxt(t)}</span>`).join('')}`:'<span class="lbl">First time</span>'}</div>`;
-    const sug=x.sug&&!mx&&!x.sets.some(t=>t.done)?`<button class="hint${x.sugOn?' on':''}" data-a="sug"${j(x.sugOn?`+${x.sug}kg を今日のセットに反映しました（タップで元にもどす）`:`前回は全セットで目標回数を達成。+${x.sug}kg を提案します（タップで今日のセットに反映）`)}>${ic('arrow',14,2.2)}<span class="num">+${x.sug} KG</span><span class="lbl">${x.sugOn?'Applied':'Suggested'}</span><span class="hb">${x.sugOn?'Undo':'Apply'}</span></button>`:'';
+    const sug=!fresh?'':x.sug?`<button class="hint${x.sugOn?' on':''}" data-a="sug"${j(x.sugOn?`+${x.sug}kg を今日のセットに反映しました（タップで元にもどす）`:`前回は全セットで目標回数を達成${x.sugRpe?`（${rpeJa(x.sugRpe)}）`:''}。+${x.sug}kg を提案します（タップで今日のセットに反映）`)}>${ic('arrow',14,2.2)}<span class="num">+${x.sug} KG</span><span class="lbl">${x.sugOn?'Applied':'Suggested'}${x.sugRpe&&!x.sugOn?` · RPE ${x.sugRpe}`:''}</span><span class="hb">${x.sugOn?'Undo':'Apply'}</span></button>`
+      :x.sugRpe?`<p class="hold lbl"${j(`前回は全セットで目標回数を達成しましたが、余力がほとんどありませんでした（${rpeJa(x.sugRpe)}）。今日は同じ重さをすすめます`)}><b>Hold</b> · Last RPE ${x.sugRpe}</p>`:'';
     body=`<div class="w-title-row"><p class="w-count lbl"${j(`${a.items.length}種目中の${a.cur+1}種目目`)}><span class="num">${p2(a.cur+1)}</span> / ${p2(a.items.length)}</p><div class="w-nav"><button data-a="ov" aria-label="Exercises"${j('今日の種目の一覧（順番の入れ替え・種目の交換・追加）')}>${ic('list',18)}</button><button data-a="note" class="${x.note?'has':''}" aria-label="Note"${j(x.note?`この種目のメモ：${x.note}`:'この種目にメモを書く')}>${ic('note',17)}</button><button data-a="go" data-d="-1" aria-label="Previous exercise"${a.cur===0?' disabled':''}${j('前の種目')}>${ic('left',18)}</button><button data-a="go" data-d="1" aria-label="Next exercise"${a.cur>=a.items.length-1?' disabled':''}${j('次の種目')}>${ic('right',18)}</button></div></div>
       ${mx?`<p class="lbl w-kind"${j('MAXチャレンジ')}>Max challenge</p>`:''}<h1 class="w-title${nl>18?' long':nl>11?' mid':''}"${j(nj(x))}>${esc(name)}</h1>
       ${prev}
@@ -1481,7 +1506,7 @@ function renderWorkout(){
       ${sug}
       <div class="sets${edit?' editing':''}">${rows}${tail}</div>
       <div class="set-tools">${edit?`<button class="lbl" data-a="addset"${j('セットを追加')}>+ Add set</button><button class="lbl hot" data-a="edit-sets"${j('セットの編集を終える')}>Done editing</button>`
-        :`<button class="lbl" data-a="addset"${j('セットを追加')}>+ Add set</button>${ai>=0?`<button class="lbl" data-a="skip"${j('このセットをスキップ（記録には残りません）')}>Skip set</button>`:''}${x.sets.length?`<button class="lbl" data-a="edit-sets"${j('セットを個別に削除する')}>Edit sets</button>`:''}`}</div>`;
+        :`<button class="lbl" data-a="addset"${j('セットを追加')}>+ Add set</button>${fresh&&x.sets.some(t=>open(t)&&!t.wu)?`<button class="lbl" data-a="warmup"${j('ウォームアップを1セット追加（総量・自己ベスト・増量提案に数えません）')}>+ Warm-up</button>`:''}${ai>=0?`<button class="lbl" data-a="skip"${j('このセットをスキップ（記録には残りません）')}>Skip set</button>`:''}${x.sets.length?`<button class="lbl" data-a="edit-sets"${j('セットを個別に削除する')}>Edit sets</button>`:''}`}</div>`;
   }
   const keep=inner.dataset.k===key,wb=inner.querySelector('.w-body'),y=wb?wb.scrollTop:0,dn=doneCount(a),tot=a.items.reduce((n,q)=>n+q.sets.filter(t=>!t.skip).length,0),op=inner.querySelector('.w-prog'),p0=op?op.style.getPropertyValue('--p'):'';
   inner.innerHTML=`<div class="w-top"><button class="icon-btn" data-a="minimize" aria-label="Minimise"${j('画面をたたむ（記録は続きます）')}>${ic('down')}</button><button class="barbell" data-a="ov" aria-label="Show exercises"${j('今日の種目の一覧と進み具合（タップで並べ替え・入れ替え・追加）')}>${bar}</button><span class="w-clock num" id="w-clock"${j('経過時間')}>${fmtClock((Date.now()-a.start)/1000)}</span><button class="w-end" data-a="end"${j('トレーニングを終了')}>END</button></div><div class="w-prog meter" style="--p:${tot?Math.round(dn/tot*100):0}%;--c:var(--day)"${j(`全体の進み具合：${tot}セット中 ${dn}セット完了`)}><i></i></div><div class="w-body${U.swap?' swap':''}">${body}</div>`;
@@ -1563,7 +1588,7 @@ function renderSummary(){
     ${prev?`<div class="kv" style="--i:${k++}"${j(`前回の${s.ja||s.name}（${jaDate(prev.start)}）より総量 ${sgn(dv)}${fmtKg(Math.abs(dv))}kg`)}><span class="nm">vs last ${esc(s.name)}<span class="lbl">${fmtDate(prev.start)}</span></span><span class="v"><b${dv>0?' class="up"':''}>${sgn(dv)}${fmtKg(Math.abs(dv))}<span class="lbl">KG</span></b><span class="lbl">Volume</span></span></div>`:''}
     ${prs.length?`<div class="sec"><span class="lbl"${j('自己ベスト更新')}>New records</span><span class="lbl"><b>${p2(prs.length)}</b></span></div>${prs.map(p=>`<div class="kv" style="--i:${k++}"${j(`${p.ja||p.name}　${p.lj} ${p.val}${p.unit==='KG'?'kg':'回'}（+${p.dj}）`)}><span class="nm">${esc(p.name)}<span class="lbl">${p.lbl}</span></span><span class="v"><b>${p.val}<span class="lbl">${p.unit}</span></b><span class="lbl up">+${p.d}</span></span></div>`).join('')}`:''}
     <div class="sec"><span class="lbl"${j('今日の内容')}>Session</span><span class="lbl"><b>${p2(s.items.length)}</b></span></div>
-    ${s.items.map(x=>{const xs=x.sets.filter(t=>!t.wu).length?x.sets.filter(t=>!t.wu):x.sets,top=xs.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)||(t.w===b.w&&t.r>b.r)?t:b,xs[0]);return `<div class="kv" style="--i:${k++}"${j(`${nj(x)||nm(x)}　${x.sets.length}セット　${top?`いちばん良かったセット：${top.w>0?fw(top.w)+'kg':'自重'}×${top.r}回`:'成功したセットなし'}`)}><span class="nm">${esc(nm(x))}<span class="lbl">${x.sets.length} sets</span></span><span class="v"><b>${top?wr(top):'—'}</b><span class="lbl">${top?'Top set':'No completed sets'}</span></span></div>`;}).join('')}
+    ${s.items.map(x=>{const nw=x.sets.length-work(x).length,xs=x.sets.filter(t=>!t.wu).length?x.sets.filter(t=>!t.wu):x.sets,top=xs.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)||(t.w===b.w&&t.r>b.r)?t:b,xs[0]);return `<div class="kv" style="--i:${k++}"${j(`${nj(x)||nm(x)}　${work(x).length}セット${nw?`（ほかにウォームアップ ${nw}セット）`:''}　${top?`いちばん良かったセット：${top.w>0?fw(top.w)+'kg':'自重'}×${top.r}回`:'成功したセットなし'}`)}><span class="nm">${esc(nm(x))}<span class="lbl">${work(x).length} sets${nw?`&nbsp;&nbsp;·&nbsp;&nbsp;${nw} warm-up`:''}</span></span><span class="v"><b>${top?wr(top):'—'}</b><span class="lbl">${top?'Top set':'No completed sets'}</span></span></div>`;}).join('')}
     ${sg.length?`<div class="sec"><span class="lbl"${j('次回の内容（予定重量の指定があれば優先。未指定なら前回の重さで始まり、増量提案はAPPLYで反映）')}>Next time</span><span class="lbl"${j(nextR?`次のメニュー：${nextR.ja||nextR.name}`:'')}>${nextR?`Up next <b>${esc(nextR.name)}</b>`:''}</span></div>${sg.map(o=>`<div class="kv" style="--i:${k++}"${j(`${nj(o.x)||nm(o.x)}：${o.ja}`)}><span class="nm">${esc(nm(o.x))}<span class="lbl${o.up?' up':''}">${o.note}</span></span><span class="v"><b${o.up?' class="up"':''}>${o.txt}<span class="lbl">${o.unit}</span></b></span></div>`).join('')}`:''}
     ${s.kind==='custom'?`<div class="gap2"></div><button class="btn line block" data-a="save-routine"${j('この内容をメニューとして保存（ローテーションの最後に追加）')}>${ic('plus',18)}Save as routine</button>`:''}
     <div class="sec"><span class="lbl"${j('体調の記録（任意）')}>How was it</span></div><div id="sum-q">${condHtml(s)}</div></div>
@@ -1635,7 +1660,7 @@ sess:d=>{const s=S.sessions.find(x=>x.id===d.id);if(!s)return '';
     <div class="frow"><span class="lbl"${j('日付（矢印で前後の日へ）')}>Date</span><span class="tgt" style="margin-left:auto"><button class="s" data-a="se-date" data-d="-1" aria-label="Earlier">‹</button><span class="lbl"${j(jaDate(s.start))}><b>${dateLong(s.start)}</b></span><button class="s" data-a="se-date" data-d="1" aria-label="Later"${sod(s.start)>=sod(Date.now())?' disabled':''}>›</button></span></div>
     <div class="frow"><span class="lbl"${j('トレーニング時間（分）')}>Minutes</span><span class="tgt" style="margin-left:auto"><button data-a="se-dur"${j('タップで変更')}>${mins(s)}</button></span></div>
     ${s.items.map((x,xi)=>`<div class="ex-block"><h3>${esc(nm(x))}<button class="x dl" data-a="se-xdel" data-x="${xi}" aria-label="Remove exercise"${j('この種目を記録から外す')}>${ic('close',16)}</button></h3>
-      ${x.sets.map((t,i)=>`<div class="eset"><span class="num">${i+1}</span><span class="tgt"><button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="w"${j('重量（タップで変更）')}>${t.w>0?fw(t.w):'BW'}</button>×<button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="r"${j('回数（タップで変更）')}>${t.r}</button><button class="s" data-a="se-rpe" data-x="${xi}" data-i="${i}"${j(`RPE（タップで切り替え：なし→${RPE_LEVELS.join('→')}）`)}>${t.rpe?'R'+t.rpe:'—'}</button></span><button class="x" style="margin-left:auto" data-a="se-sdel" data-x="${xi}" data-i="${i}" aria-label="Delete set"${j('このセットを消す')}>${ic('close',16)}</button></div>`).join('')}
+      ${x.sets.map((t,i)=>`<div class="eset"><span class="num">${setNo(x,i)}</span><span class="tgt"><button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="w"${j('重量（タップで変更）')}>${t.w>0?fw(t.w):'BW'}</button>×<button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="r"${j('回数（タップで変更）')}>${t.r}</button><button class="s" data-a="se-rpe" data-x="${xi}" data-i="${i}"${j(`RPE（タップで切り替え：なし→${RPE_LEVELS.join('→')}）`)}>${t.rpe?'R'+t.rpe:'—'}</button>${x.max?'':`<button class="s" data-a="se-wu" data-x="${xi}" data-i="${i}" aria-pressed="${!!t.wu}" aria-label="Warm-up"${j(t.wu?'ウォームアップの印を外す（通常のセットに戻す）':'このセットをウォームアップにする（総量・自己ベスト・増量提案に数えない）')}>W</button>`}</span><button class="x" style="margin-left:auto" data-a="se-sdel" data-x="${xi}" data-i="${i}" aria-label="Delete set"${j('このセットを消す')}>${ic('close',16)}</button></div>`).join('')}
       <button class="lbl" style="height:40px" data-a="se-sadd" data-x="${xi}"${j('セットを追加')}>+ Add set</button></div>`).join('')}
     <div class="gap2"></div><button class="btn line block" data-a="lib" data-kind="edit"${j('種目を追加')}>${ic('plus',18)}Add exercise</button>
     <div class="sec"><span class="lbl"${j('体調の記録')}>How was it</span></div>${condHtml(s)}</div>`;
@@ -1645,14 +1670,14 @@ sess:d=>{const s=S.sessions.find(x=>x.id===d.id);if(!s)return '';
   ${prev?`<div class="kv"${j(`前回の${s.ja||s.name}（${jaDate(prev.start)}）との比較：総量 ${sgn(dv)}${fmtKg(Math.abs(dv))}kg`)}><span class="nm">vs last ${esc(s.name)}<span class="lbl">${fmtDate(prev.start)}</span></span><span class="v"><b${dv>0?' class="up"':''}>${sgn(dv)}${fmtKg(Math.abs(dv))}<span class="lbl">KG</span></b><span class="lbl">Volume</span></span></div>`:''}
   ${c.feel||c.fatigue||(c.pain||[]).length?`<div class="kv"${j(`体調：調子 ${c.feel||'—'}／5、疲労 ${c.fatigue||'—'}／5${(c.pain||[]).length?`、痛み：${c.pain.map(p=>(PAINS.find(q=>q[0]===p)||[])[1]||p).join('・')}`:''}`)}><span class="nm">Condition<span class="lbl">${(c.pain||[]).length?'PAIN '+c.pain.join(' · '):'No pain'}</span></span><span class="v"><b>${c.feel||'—'}<span class="x">/</span>${c.fatigue||'—'}</b><span class="lbl">Feel / Fatigue</span></span></div>`:''}
   ${s.note?`<p class="w-note" style="padding:12px 0;border-bottom:1px solid var(--line);margin:0"${j('この日のメモ')}><span class="lbl">Note</span><span>${esc(s.note)}</span></p>`:''}
-  ${s.items.map(x=>{const lp=x.sets.length?lastPerf(x.ex,s.start):null,te=Math.max(0,...x.sets.map(t=>e1(t.w,t.r))),pe=lp?Math.max(...lp.it.sets.map(t=>e1(t.w,t.r))):0,tr=Math.max(...x.sets.map(t=>t.r)),prr=lp?Math.max(...lp.it.sets.map(t=>t.r)):0,dl=lp?(te>0||pe>0?round2(te-pe):tr-prr):null,un=te>0||pe>0?'KG':'REPS';
+  ${s.items.map(x=>{const ws=work(x),lp=ws.length?lastPerf(x.ex,s.start):null,ps=lp?work(lp.it):[],te=Math.max(0,...ws.map(t=>e1(t.w,t.r))),pe=lp?Math.max(...ps.map(t=>e1(t.w,t.r))):0,tr=Math.max(...ws.map(t=>t.r)),prr=lp?Math.max(...ps.map(t=>t.r)):0,dl=lp?(te>0||pe>0?round2(te-pe):tr-prr):null,un=te>0||pe>0?'KG':'REPS';
     return `<div class="ex-block"${j(`${nj(x)||nm(x)}：${jaSets(x.sets)}${x.sets.some(t=>t.pr)?'　自己ベスト更新':''}${lp?`　前回（${jaDate(lp.s.start)}）比 ${sgn(dl)}${f1(Math.abs(dl))}${un==='KG'?'kg（推定1RM）':'回'}`:''}`)}><h3>${esc(nm(x))}${x.sets.some(t=>t.pr)?'<span class="pr">PR</span>':''}${lp&&dl?`<span class="lbl dl"><b${dl>0?' class="hot"':''}>${sgn(dl)}${f1(Math.abs(dl))}</b> ${un}</span>`:''}</h3><div class="setline">${x.sets.map(t=>`<span class="num${t.pr?' is-pr':''}${t.wu?' wu':''}">${setTxt(t)}${t.rpe?`<small>@${t.rpe}</small>`:''}</span>`).join('')}${(x.miss||[]).map(w=>`<span class="num miss"${j('失敗した試技')}>${w>0?fw(w):'BW'}×0</span>`).join('')}</div>${x.note?`<p class="w-note"><span class="lbl">Note</span><span>${esc(x.note)}</span></p>`:''}</div>`;}).join('')}
   <div class="gap2"></div>${canBack?`<button class="btn line block" data-a="reopen" data-id="${s.id}"${j('完了を取り消して、このトレーニングを続きから再開する')}>${ic('left',16)}Back to workout</button><div class="gap"></div>`:''}<button class="btn line block danger" data-a="sess-del"${j(d.arm?'もう一度押すと削除します':'この記録を削除')}>${d.arm?'Tap again to delete':'Delete session'}</button></div>`;},
 ex:d=>{const inf=exInfo(d.ex),o=exStats().find(x=>x.ex===d.ex),fav=S.fav.includes(d.ex),g=goalInfo(d.ex),mx=(S.maxes[d.ex]||[]).slice().sort((a,b)=>b.t-a.t),b=bestBefore(d.ex),bw=isBW(d.ex)&&b.w===0;
   let h=head(`${esc(inf.name)}<span class="lbl">${esc(inf.part||'')}${inf.eq?'&nbsp;&nbsp;·&nbsp;&nbsp;'+inf.eq:''}</span>`,`${inf.ja||inf.name}（${PARTJA[inf.part]||'部位なし'}・${EQJA[inf.eq]||''}）`,`<span class="acts"><button class="icon-btn" data-a="ex-settings" data-ex="${esc(d.ex)}" aria-label="Exercise settings"${j('この種目の休憩時間・重量刻み')}>${ic('sliders')}</button><button class="icon-btn star" data-a="fav" data-ex="${esc(d.ex)}" aria-pressed="${fav}" aria-label="Favourite"${j(fav?'お気に入りから外す':'お気に入りに入れる')}>${ic('star',22,1.6)}</button>${xBtn}</span>`)+'<div class="sheet-body">';
   if(o){
     const m=metric(o,d.mode),v=m.vals,modes=m.bw?['r','n']:['e','w','r','v'];
-    h+=`<div class="tri"><div${j(b.w>0?`推定1RM：${f1(b.e)}kg`:`最高回数：${b.r}回`)}><b>${b.w>0?f1(b.e):b.r}<span class="lbl">${b.w>0?'KG':'REPS'}</span></b><span class="lbl">${b.w>0?'Est. 1RM':'Best reps'}</span></div><div${j(b.w>0?`最高重量：${fw(b.w)}kg × ${b.wr}回`:`実施したセット数の合計`)}><b>${b.w>0?fw(b.w):o.pts.reduce((n,p)=>n+p.sets.length,0)}<span class="lbl">${b.w>0?'KG':'SETS'}</span></b><span class="lbl">${b.w>0?'Top weight':'Total sets'}</span></div><div${j(`実施回数：${o.pts.length}回`)}><b>${p2(o.pts.length)}</b><span class="lbl">Sessions</span></div></div>
+    h+=`<div class="tri"><div${j(b.w>0?`推定1RM：${f1(b.e)}kg`:`最高回数：${b.r}回`)}><b>${b.w>0?f1(b.e):b.r}<span class="lbl">${b.w>0?'KG':'REPS'}</span></b><span class="lbl">${b.w>0?'Est. 1RM':'Best reps'}</span></div><div${j(b.w>0?`最高重量：${fw(b.w)}kg × ${b.wr}回`:`実施したセット数の合計`)}><b>${b.w>0?fw(b.w):o.pts.reduce((n,p)=>n+p.k,0)}<span class="lbl">${b.w>0?'KG':'SETS'}</span></b><span class="lbl">${b.w>0?'Top weight':'Total sets'}</span></div><div${j(`実施回数：${o.pts.length}回`)}><b>${p2(o.pts.length)}</b><span class="lbl">Sessions</span></div></div>
     <div class="gap"></div><div class="seg txt" role="group">${modes.map(k=>`<button data-a="ex-mode" data-k="${k}" aria-pressed="${m.k===k}"${j(MODES[k].ja)}>${k==='e'?'E1RM':k==='w'?'WEIGHT':k==='r'?'REPS':k==='v'?'VOLUME':'TOTAL'}</button>`).join('')}</div>
     <div class="chart-box"${j(`${m.ja}の推移`)}>${bigChart(v,m.unit,g&&((m.k==='e'&&g.unit==='KG')||(m.k==='r'&&g.unit==='REPS'))?g.g.target:0)}<div class="chart-ends"><span class="lbl">${fmtDate(o.pts[0].t)}</span><span class="lbl">${m.label}</span><span class="lbl">${fmtDate(o.pts[o.pts.length-1].t)}</span></div></div>`;
   }else h+=`<div class="blank" style="padding:34px 16px"><b${j('まだ記録がありません')}>No data yet</b></div>`;
@@ -1762,7 +1787,7 @@ rpe(el){const t=liveSet();if(!t)return;const v=+el.dataset.v;if(t.rpe===v)delete
 done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex(open);if(i<0)return;const t=x.sets[i],rc=el.getBoundingClientRect(),hex=hexOf(a.color);
   t.done=true;
   const base=bestBefore(x.ex,a.start);let pr=null,nmx=null;
-  if(base.n&&!t.wu){const others=x.sets.filter(o=>o.done&&o!==t);
+  if(base.n&&!t.wu){const others=work(x).filter(o=>o.done&&o!==t);
     if(t.w>0){const c=e1(t.w,t.r),sb=Math.max(0,...others.map(o=>e1(o.w,o.r)));if(c>base.e+.05&&c>sb){t.pr=1;pr={sub:'Est. 1RM',val:f1(c),unit:'KG'};}}
     else if(base.e===0){const sb=Math.max(0,...others.map(o=>o.r));if(t.r>base.r&&t.r>sb){t.pr=1;pr={sub:'Best',val:t.r,unit:'REPS'};}}}
   /* a made attempt above every earlier max is a new max: the biggest moment the app has */
@@ -1789,12 +1814,19 @@ attempt(){const a=S.active,x=a.items[a.cur];if(!x)return;const lt=[...x.sets].re
 undo(el){const a=S.active,t=a.items[a.cur].sets[+el.dataset.i];if(!t)return;t.done=false;delete t.pr;delete t.nm;a.rest=null;refresh();},
 skip(){const t=liveSet();if(!t)return;t.skip=true;delete t.rpe;refresh();},
 unskip(el){const a=S.active,t=a.items[a.cur].sets[+el.dataset.i];if(!t)return;delete t.skip;delete t.miss;refresh();},
-addset(){const x=S.active.items[S.active.cur],l=x.sets[x.sets.length-1]||{w:startW(x.ex),r:x.reps};const n={w:l.w,r:l.r,done:false,pw:l.w};if(l.at)n.at=1;x.sets.push(n);refresh();},
+addset(){const x=S.active.items[S.active.cur],l=work(x).slice(-1)[0]||x.sets[x.sets.length-1]||{w:startW(x.ex),r:x.reps};const n={w:l.w,r:l.r,done:false,pw:l.w};if(l.at)n.at=1;x.sets.push(n);refresh();},
+/* one warm-up per tap, ahead of the first working set: last time's warm-up when there was one, else a share of today's weight */
+warmup(){const a=S.active,x=a&&a.items[a.cur];if(!x||x.max)return;const i=x.sets.findIndex(t=>open(t)&&!t.wu);if(i<0)return;
+  const top=x.sets[i],wu=x.sets.filter(t=>t.wu),n=wu.length,lp=lastPerf(x.ex,Infinity,true),old=lp?lp.it.sets.filter(t=>t.wu)[n]:null,was=old&&(top.w>0?old.w>0&&old.w<top.w:old.w===0)?old:null;
+  const [k,reps]=WARM[Math.min(n,WARM.length-1)],u=exSetting(x.ex,'step'),floor=isBar(x.ex)?(S.settings.bar||20):u;
+  const w=top.w>0?Math.min(top.w,Math.max(was?was.w:Math.max(floor,rdTo(top.w*k,u)),n?wu[n-1].w:0)):0,r=was?was.r:top.w>0?reps:Math.max(1,Math.round(top.r/2));
+  x.sets.splice(i,0,{w,r,done:false,pw:w,wu:1});Snd.tick(1);refresh();},
+'set-wu'(el){const a=S.active,x=a.items[a.cur],t=x&&x.sets[+el.dataset.i];if(!t||x.max)return;if(t.wu)delete t.wu;else t.wu=1;livePR(a,x);Snd.tick(t.wu?-1:1);refresh();},
 'edit-sets'(){const a=S.active,k=a.id+':'+a.cur;U.edit=U.edit===k?null:k;renderWorkout();},
 'set-del'(el){const a=S.active,x=a.items[a.cur],i=+el.dataset.i;if(!x||!x.sets[i])return;x.sets.splice(i,1);if(!x.sets.length)U.edit=null;$('#w-inner').dataset.k='';refresh();},
 /* the planned weight is never raised behind the lifter's back: a suggestion waits for a tap */
-sug(){const x=S.active&&S.active.items[S.active.cur];if(!x||!x.sug)return;const d=x.sugOn?-x.sug:x.sug;x.sets.forEach(t=>{if(open(t)&&t.w>0){t.w=Math.max(0,round2(t.w+d));t.pw=t.w;}});x.sugOn=!x.sugOn;Snd.tick(d>0?1:-1);refresh();},
-match(){const a=S.active,x=a.items[a.cur],i=x.sets.findIndex(open);if(i<0)return;const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(!pd)return;x.sets.forEach(t=>{if(open(t)){t.w=pd.w;t.pw=pd.w;}});Snd.tick(1);refresh();},
+sug(){const x=S.active&&S.active.items[S.active.cur];if(!x||!x.sug)return;const d=x.sugOn?-x.sug:x.sug;x.sets.forEach(t=>{if(open(t)&&!t.wu&&t.w>0){t.w=Math.max(0,round2(t.w+d));t.pw=t.w;}});x.sugOn=!x.sugOn;Snd.tick(d>0?1:-1);refresh();},
+match(){const a=S.active,x=a.items[a.cur],i=x.sets.findIndex(open);if(i<0)return;const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(!pd)return;x.sets.forEach(t=>{if(open(t)&&!t.wu){t.w=pd.w;t.pw=pd.w;}});Snd.tick(1);refresh();},
 mv(el){const l=el.dataset.l,i=+el.dataset.i,to=i+(+el.dataset.d);const arr=l==='routines'?S.routines:l==='items'?S.routines.find(x=>x.id===topSheet().rid).items:S.active.items;if(to<0||to>=arr.length)return;SORT[l](i,to);U.rot=null;Snd.tick(+el.dataset.d);refresh();},
 ord(){U.ord=!U.ord;renderMain(true);},
 /* choose the alternating main lift: before the start it reorders the plan, during the workout it swaps today's item */
@@ -1821,7 +1853,7 @@ finish(){const a=S.active;if(!a)return;while(sheets.length)closeSheet();
   let altUndo=null;
   const i=S.routines.findIndex(r=>r.id===s.rid);if(i>=0){
     const routine=S.routines[i],mi=routine.items.findIndex(item=>item.alternate);
-    if(mi>=0){const main=routine.items[mi],played=s.items.find(x=>(x.ex===main.ex||x.ex===main.alternate.ex)&&x.sets.length);
+    if(mi>=0){const main=routine.items[mi],played=s.items.find(x=>(x.ex===main.ex||x.ex===main.alternate.ex)&&work(x).length);
       if(played){const before=clone(main),{alternate,...current}=main;
         routine.items[mi]=played.ex===main.ex?{...alternate,alternate:current}:main;
         altUndo={rid:routine.id,i:mi,before,after:clone(routine.items[mi])};}}
@@ -1876,8 +1908,9 @@ sess(el){openSheet({type:'sess',id:el.dataset.id,full:true});},
   const next=RPE_LEVELS.find(level=>level>(t.rpe||0));
   if(next===undefined)delete t.rpe;else t.rpe=next;
   touch(s);renderSheet(topSheet());},
+'se-wu'(el){const s=qSess(),x=s&&s.items[+el.dataset.x],t=x&&x.sets[+el.dataset.i];if(!t||x.max)return;if(t.wu)delete t.wu;else t.wu=1;Snd.tick(t.wu?-1:1);touch(s);renderSheet(topSheet());},
 'se-sdel'(el){const s=qSess();if(!s)return;s.items[+el.dataset.x].sets.splice(+el.dataset.i,1);touch(s);renderSheet(topSheet());},
-'se-sadd'(el){const s=qSess();if(!s)return;const x=s.items[+el.dataset.x],l=x.sets[x.sets.length-1]||{w:startW(x.ex),r:x.reps||10};x.sets.push({w:l.w,r:l.r});touch(s);renderSheet(topSheet());},
+'se-sadd'(el){const s=qSess();if(!s)return;const x=s.items[+el.dataset.x],l=work(x).slice(-1)[0]||x.sets[x.sets.length-1]||{w:startW(x.ex),r:x.reps||10};x.sets.push({w:l.w,r:l.r});touch(s);renderSheet(topSheet());},
 'se-xdel'(el){const s=qSess();if(!s)return;s.items.splice(+el.dataset.x,1);touch(s);renderSheet(topSheet());},
 cal(el){let {y,m}=U.cal;m+=+el.dataset.d;if(m<0){m=11;y--;}if(m>11){m=0;y++;}U.cal={y,m};renderMain(true);},
 day(el){const ts=+el.dataset.ts,ss=S.sessions.filter(s=>sod(s.start)===ts);if(ss.length===1){openSheet({type:'sess',id:ss[0].id,full:true});return;}openSheet({type:'day',ts});},
@@ -1934,8 +1967,8 @@ lib(el){const kind=el.dataset.kind,t=topSheet();if(kind==='max'&&S.active){say('
   if(d.kind==='max'){A['max-start']({dataset:{ex},getBoundingClientRect:()=>el.getBoundingClientRect()});return;}
   if(d.kind==='browse'){openSheet({type:'ex',ex,full:true});return;}
   if(d.kind==='goal'){closeSheet();A['goal-set']({dataset:{ex}});return;}
-  if(d.kind==='swap'){const a=S.active,old=a&&a.items[d.i];if(!old)return;if(a.items.some(y=>y.ex===ex)){say('Already in today’s session');return;}a.items[d.i]=buildItem(ex,old.sets.length,old.reps);$('#w-inner').dataset.k='';closeSheet();refresh();return;}
-  if(d.kind==='edit'){const s=S.sessions.find(x=>x.id===d.sid);if(!s)return;if(s.items.some(y=>y.ex===ex)){say('Already in this session');return;}const lp=lastPerf(ex,s.start,true);s.items.push({ex,name:exInfo(ex).name,reps:10,sets:[{w:lp?lp.it.sets[0].w:startW(ex),r:lp?lp.it.sets[0].r:10}]});touch(s);closeSheet();renderAll();return;}
+  if(d.kind==='swap'){const a=S.active,old=a&&a.items[d.i];if(!old)return;if(a.items.some(y=>y.ex===ex)){say('Already in today’s session');return;}a.items[d.i]=buildItem(ex,work(old).length||old.sets.length,old.reps);$('#w-inner').dataset.k='';closeSheet();refresh();return;}
+  if(d.kind==='edit'){const s=S.sessions.find(x=>x.id===d.sid);if(!s)return;if(s.items.some(y=>y.ex===ex)){say('Already in this session');return;}const lp=lastPerf(ex,s.start,true);s.items.push({ex,name:exInfo(ex).name,reps:10,sets:[{w:lp?work(lp.it)[0].w:startW(ex),r:lp?work(lp.it)[0].r:10}]});touch(s);closeSheet();renderAll();return;}
   libToggle(d,ex);},
 cex(el){const c=S.custom.find(x=>x.id===el.dataset.ex);if(!c)return;openSheet({type:'cex',isNew:false,c:Object.assign({ja:'',part:'',eq:'OTHER'},clone(c)),full:true});},
 'cex-new'(){const d=topSheet(),name=(d.q||'').trim().slice(0,32);openSheet({type:'cex',isNew:true,lib:d,c:{id:'c_'+uid(),name,ja:'',part:PARTS.includes(d.part)?d.part:'',eq:d.eq&&d.eq!=='ANY'?d.eq:'OTHER'},full:true});},
@@ -1952,8 +1985,8 @@ cex(el){const c=S.custom.find(x=>x.id===el.dataset.ex);if(!c)return;openSheet({t
 async export(){const r=await download(`plates-${stamp()}.json`,JSON.stringify(Object.assign({},S,{active:null}),null,1));
   if(r===1){S.backupAt=Date.now();refresh();say('Backup saved');}else if(r===2){S.backupAt=Date.now();refresh();say('Backup copied');}else if(r<0)say('Export is not available here');},
 async 'export-csv'(){
-  const rows=[['date','time','routine','exercise','exercise_ja','body_part','set','weight_kg','reps','rpe','est_1rm_kg','pr','exercise_note','session_note','feel','fatigue','pain']];
-  S.sessions.forEach(s=>{const d=new Date(s.start),c=s.cond||{};s.items.forEach(x=>x.sets.forEach((t,i)=>rows.push([dk(s.start),p2(d.getHours())+':'+p2(d.getMinutes()),s.name,nm(x),nj(x),exInfo(x.ex).part||'',i+1,t.w,t.r,t.rpe||'',t.w>0?f1(e1(t.w,t.r)):'',t.pr?1:'',x.note||'',s.note||'',c.feel||'',c.fatigue||'',(c.pain||[]).join(' ')])));});
+  const rows=[['date','time','routine','exercise','exercise_ja','body_part','set','weight_kg','reps','rpe','est_1rm_kg','pr','exercise_note','session_note','feel','fatigue','pain','set_type']];
+  S.sessions.forEach(s=>{const d=new Date(s.start),c=s.cond||{};s.items.forEach(x=>x.sets.forEach((t,i)=>rows.push([dk(s.start),p2(d.getHours())+':'+p2(d.getMinutes()),s.name,nm(x),nj(x),exInfo(x.ex).part||'',i+1,t.w,t.r,t.rpe||'',t.w>0?f1(e1(t.w,t.r)):'',t.pr?1:'',x.note||'',s.note||'',c.feel||'',c.fatigue||'',(c.pain||[]).join(' '),t.wu?'warmup':t.at?'attempt':'work'])));});
   const csv='﻿'+rows.map(r=>r.map(v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\n');
   const r=await download(`plates-${stamp()}.csv`,csv);if(r===1)say('CSV saved');else if(r===2)say('CSV copied');else if(r<0)say('Export is not available here');},
 import(){const f=$('#imp');if(f)f.click();},
@@ -2191,6 +2224,8 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 applyFx();
 renderAll(false);
 initCloud();
+/* offline start: sw.js keeps the last build that loaded. Where it cannot run (a local file, an embedded page) the app works as before */
+window.addEventListener('load',async()=>{if(!/^https?:$/.test(location.protocol))return;try{await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});}catch(e){}});
 /* shown once: how to read any label in Japanese */
 if(!S.settings.hint){setTimeout(()=>{toast('<span class="lbl">Hold any word</span><span class="jp">長押しで日本語</span>',4200);S.settings.hint=1;persist();},2000);}
 })();

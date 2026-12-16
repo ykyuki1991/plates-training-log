@@ -1,0 +1,38 @@
+// Offline start: serves the repository on localhost, then takes the server away. Synthetic records only.
+// ENGINE=webkit|chromium node tests/offline.cjs   (Playwright on NODE_PATH; the typeface check needs the internet)
+const fs=require('fs'),os=require('os'),path=require('path'),http=require('http'),assert=require('assert'),{chromium,webkit}=require('playwright');
+(async()=>{
+const root=path.join(__dirname,'..'),engine=process.env.ENGINE||'chromium',BASE='/plates-training-log/',types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.png':'image/png'};
+let mode='ok',build='',hits=0,sockets=new Set();
+const server=http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(mode==='hang')return;if(mode==='broken'){r.writeHead(503,{'content-type':'text/html'});r.end('<h1>busy</h1>');return;}
+ const f=u.pathname===BASE?'index.html':u.pathname.slice(BASE.length);if(!['index.html','sw.js','favicon.png','apple-touch-icon.png'].includes(f)){r.writeHead(404);r.end();return;}
+ hits++;let body=fs.readFileSync(path.join(root,f));if(f==='index.html'&&build)body=Buffer.from(String(body).replace('<title>PLATES Training Log','<title>'+build));
+ r.writeHead(200,{'content-type':types[path.extname(f)],'cache-control':'no-cache'});r.end(body);});
+server.on('connection',s=>{sockets.add(s);s.on('close',()=>sockets.delete(s));});
+const up=port=>new Promise(ok=>server.listen(port||0,'127.0.0.1',()=>ok(server.address().port))),down=()=>new Promise(ok=>{server.close(ok);sockets.forEach(s=>s.destroy());});
+const port=await up(),url='http://localhost:'+port+BASE,dir=fs.mkdtempSync(path.join(os.tmpdir(),'plates-offline-'));
+const c=await (engine==='webkit'?webkit:chromium).launchPersistentContext(dir,{executablePath:engine==='webkit'?'/Users/yuki/Library/Caches/ms-playwright/webkit-2359/pw_run.sh':'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,viewport:{width:390,height:844}});
+let p=await c.newPage();const results=[],errors=[];const watch=q=>q.on('pageerror',e=>errors.push(e.message));watch(p);
+async function run(name,fn){try{const info=await fn();assert.deepEqual(errors,[]);results.push(Object.assign({name,ok:true},info?{info}:{}));}catch(e){results.push({name,ok:false,error:e.message});}console.error(name,results.at(-1).ok,results.at(-1).error||results.at(-1).info||'');}
+const ready=()=>p.locator('[data-a=start],[data-a=resume]').first().waitFor({timeout:15000});
+
+await run('First visit online stores the page',async()=>{
+ await p.goto(url);await ready();await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+ const keys=await p.evaluate(async()=>{for(let i=0;i<80;i++){const o=[];for(const k of await caches.keys())for(const r of await (await caches.open(k)).keys())o.push(r.url);if(o.filter(u=>u.includes('gstatic')).length&&o.some(u=>u.endsWith('favicon.png')))return o;await new Promise(r=>setTimeout(r,200));}return Promise.all((await caches.keys()).map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url))).then(a=>a.flat());});
+ assert(keys.includes(url));assert(keys.some(u=>u.endsWith('/favicon.png')));return {typeface:keys.filter(u=>u.includes('gstatic')).length+' files'};
+});
+await run('With no connection the app opens, keeps its log and records a set',async()=>{
+ await p.locator('[data-a=start]').click();await p.locator('#workout [data-a=done]').click();await down();await p.close();p=await c.newPage();watch(p);
+ const t=Date.now();await p.goto(url);await p.locator('#workout.open').waitFor({timeout:15000});const ms=Date.now()-t;
+ await p.locator('#workout [data-a=done]').click();const n=await p.evaluate(()=>JSON.parse(localStorage.getItem('plates-training-log.v1')).active.items[0].sets.filter(t=>t.done).length);assert.equal(n,2);
+ const face=await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].filter(f=>f.family.includes('Archivo')&&f.status==='loaded').length;});return {ms,typefaceLoaded:face>0};
+});
+await run('Links with a version query and index.html open offline too',async()=>{for(const q of ['?v=b7b2786','index.html']){await p.goto(url+q);await p.locator('#workout.open').waitFor({timeout:15000});}});
+await run('Back online, a new build is shown at once and then kept for offline',async()=>{
+ build='PLATES NEXT';await up(port);await p.goto(url);assert.equal(await p.title(),'PLATES NEXT');await p.waitForTimeout(400);await down();await p.reload();assert.equal(await p.title(),'PLATES NEXT');await p.locator('#workout.open').waitFor({timeout:15000});
+});
+await run('A signal too weak to answer falls back within seconds',async()=>{await up(port);mode='hang';const t=Date.now();await p.reload({waitUntil:'domcontentloaded'});await p.locator('#workout.open').waitFor({timeout:15000});const ms=Date.now()-t;assert(ms<7000,String(ms));return {ms};});
+await run('A server error shows the kept build and never replaces it',async()=>{mode='broken';await p.reload();assert.equal(await p.title(),'PLATES NEXT');await p.waitForTimeout(300);await down();await p.reload();assert.equal(await p.title(),'PLATES NEXT');});
+await run('Other caches on the same origin are left alone',async()=>{mode='ok';await up(port);await p.goto(url);const left=await p.evaluate(async()=>{await caches.open('someone-else');await caches.open('plates-offline-0');const r=await navigator.serviceWorker.getRegistration();await r.unregister();location.reload();}).catch(()=>{});await p.waitForTimeout(500);await ready().catch(()=>{});await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await p.waitForFunction(async()=>!(await caches.keys()).includes('plates-offline-0'),null,{timeout:20000});assert((await p.evaluate(()=>caches.keys())).includes('someone-else'));});
+console.log(JSON.stringify({engine,results},null,2));await c.close();await down().catch(()=>{});fs.rmSync(dir,{recursive:true,force:true});if(results.some(r=>!r.ok))process.exitCode=1;process.exit();
+})().catch(e=>{console.error(e);process.exit(1)});
