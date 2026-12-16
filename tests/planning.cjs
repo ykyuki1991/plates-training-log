@@ -30,11 +30,11 @@ await run('Partly unfinished MAX with a miss offers Save & finish',async()=>{
  await p.evaluate(()=>{TEST.S.active={id:'fail',rid:'max',kind:'max',name:'MAX CHALLENGE',color:'orange',start:Date.now(),cur:0,items:[{ex:'bench',reps:1,max:1,sets:[{w:100,r:1,at:1,skip:1,miss:1},{w:100,r:1,at:1}]}]};TEST.U.workoutOpen=true;TEST.renderAll();});
  await p.locator('#workout [data-a=end]').click();await sh().locator('[data-a=finish]').click();await p.locator('#summary.open').waitFor();
 });
-await run('Home cards and START align for 0, 2, 5 and 7 exercises at three widths',async()=>{
+await run('Home keeps the title and START in place and lists every exercise for 0, 2, 5 and 7 exercises at three widths',async()=>{
  for(const width of [320,390,430]){await p.setViewportSize({width,height:844});for(const n of [0,2,5,7]){
  const rows=await p.evaluate(n=>{const T=TEST;T.S.routines=['CHEST','BACK','SHOULDERS & ARMS','LEGS'].map((name,i)=>({id:'r'+i,name,color:['red','blue','violet','green'][i],items:Array.from({length:n},()=>({ex:'bench',sets:3,reps:8}))}));if(n)T.S.routines[1].items[0]={ex:'deadlift',sets:3,reps:5,alternate:{ex:'rack-pull',sets:4,reps:6}};
- return T.S.routines.map(r=>{T.U.pick=r.id;T.renderAll(false);const q=s=>document.querySelector(s)?.getBoundingClientRect(),hero=q('.hero'),start=q('.hero-go'),title=q('.hero-name'),spec=q('.spec'),choice=q('.hero-choice .alt-row');return {height:hero.height,start:start.y,count:document.querySelectorAll('.hero-list li').length,clear:!choice||choice.y>=spec.bottom&&choice.bottom<=title.y+.1};});},n);
- assert(rows.every(r=>Math.abs(r.height-rows[0].height)<1&&Math.abs(r.start-rows[0].start)<1),JSON.stringify({width,n,rows}));assert(rows.every(r=>r.count===Math.min(n,5)&&r.clear),JSON.stringify({width,n,rows}));
+ return T.S.routines.map(r=>{T.U.pick=r.id;T.renderAll(false);const q=s=>document.querySelector(s)?.getBoundingClientRect(),hero=q('.hero'),start=q('.hero-go'),title=q('.hero-name'),choice=q('.tl .alt-seg'),load=q('.tl li .w');return {height:hero.height,start:start.y,title:title.bottom,count:document.querySelectorAll('.tl li').length,clear:!choice||choice.right<=load.left+.1,seen:start.bottom<=innerHeight};});},n);
+ assert(rows.every(r=>Math.abs(r.height-rows[0].height)<1&&Math.abs(r.start-rows[0].start)<1&&Math.abs(r.title-rows[0].title)<1),JSON.stringify({width,n,rows}));assert(rows.every(r=>r.count===n&&r.clear&&r.seen),JSON.stringify({width,n,rows}));
  }}await p.setViewportSize({width:390,height:844});
 });
 await run('Plan editor saves exact weight, reps and sets, without changing other routines',async()=>{
@@ -44,7 +44,7 @@ await run('Plan editor saves exact weight, reps and sets, without changing other
  await p.locator('[data-a=start]').click();assert.deepEqual(await p.evaluate(()=>TEST.S.active.items[0].sets.map(t=>[t.w,t.r])),Array(4).fill([72.5,6]));assert.equal(await p.evaluate(()=>TEST.S.active.items[0].sug),null);
  await p.locator('#workout [data-a=step][data-f=w][data-d="1"]').click();await p.locator('#workout [data-a=done]').click();
  assert.equal(await p.evaluate(()=>TEST.S.active.items[0].sets[0].w),73.75);assert.equal(await p.evaluate(()=>TEST.S.active.rest.signal),180);
- await p.locator('#workout [data-a=go][data-d="1"]').click();assert.equal(await p.evaluate(()=>TEST.S.active.rest.signal),180);
+ await p.locator('#workout [data-a=rest-min]').click();await p.locator('#workout [data-a=go][data-d="1"]').click();assert.equal(await p.evaluate(()=>TEST.S.active.rest.signal),180);
  const w=await p.evaluate(()=>TEST.S.active.items[1].sets[0].w);await p.locator('#workout [data-a=step][data-f=w][data-d="1"]').click();assert.equal(await p.evaluate(()=>TEST.S.active.items[1].sets[0].w),w+2.5);
  await p.locator('#workout [data-a=done]').click();assert.equal(await p.evaluate(()=>TEST.S.active.rest.signal),120);
  await p.reload();assert.equal(await p.evaluate(()=>TEST.S.active.items[0].sets[0].w),73.75);
@@ -58,7 +58,7 @@ await run('Unset weight uses previous performance; zero is an explicit planned w
 await run('Floor and half plans are independent and survive rotation and undo',async()=>{
  await p.evaluate(()=>{TEST.S.routines[1].items[0]={ex:'deadlift',sets:3,reps:5,alternate:{ex:'rack-pull',sets:3,reps:5}};TEST.renderAll();});
  await openPlan('r2');await plan('weight',110);await sh().locator('[data-a=plan-variant][data-ex=rack-pull]').click();await plan('weight',130);await plan('sets',4);await plan('reps',6);
- await p.reload();await p.locator('[data-a=pick][data-id=r2]').click();await p.locator('.hero [data-a=alt-plan][data-ex=rack-pull]').click();await p.locator('[data-a=start]').click();
+ await p.reload();await p.locator('[data-a=pick][data-id=r2]').click();await p.locator('.tl [data-a=alt-plan][data-ex=rack-pull]').click();await p.locator('[data-a=start]').click();
  assert.deepEqual(await p.evaluate(()=>TEST.S.active.items[0].sets.map(t=>[t.w,t.r])),Array(4).fill([130,6]));
  await p.locator('#workout [data-a=alt-now][data-ex=deadlift]').click();assert.deepEqual(await p.evaluate(()=>TEST.S.active.items[0].sets.map(t=>[t.w,t.r])),Array(3).fill([110,5]));
  await p.locator('#workout [data-a=done]').click();await p.evaluate(()=>TEST.A.finish());const info=await p.evaluate(()=>{const r=TEST.S.routines[1].items[0];return [r.ex,r.weight,r.alternate.weight];});assert.deepEqual(info,['rack-pull',130,110]);

@@ -20,11 +20,11 @@ await run('Warm-ups are added ahead of the work, one per tap, and the day can st
  await past(80,8);await start();assert.equal(await W('[data-a=sug]').count(),1);
  for(let i=0;i<3;i++)await W('[data-a=warmup]').click();
  assert.deepEqual((await bench()).sets.map(t=>[t.w,t.r,t.wu||0]),[[40,8,1],[55,5,1],[67.5,3,1],[80,8,0],[80,8,0],[80,8,0],[80,8,0]]);
- assert(/WARM-UP\s*01\s*\/\s*03/i.test(await W('.live-head').innerText()));assert.equal(await W('.live .rpe').count(),0);
+ assert(/WARM-UP\s*1\s*\/\s*3/i.test(await W('.live-head').innerText()));assert.equal(await W('.rpe').count(),0);
  await shot('warmup-live');
  for(let i=0;i<3;i++)await W('[data-a=done]').click();
- assert(/SET\s*01\s*\/\s*04/i.test(await W('.live-head').innerText()));assert.equal(await W('.match').count(),0);
- await W('[data-a=sug]').click();assert.deepEqual((await bench()).sets.map(t=>t.w),[40,55,67.5,82.5,82.5,82.5,82.5]);
+ assert.equal(await W('.rpe').count(),0);assert(/SET\s*1\s*\/\s*4/i.test(await W('.live-head').innerText()));assert.equal(await W('.match').count(),0);
+ await W('[data-a=rest-min]').click();await W('[data-a=sug]').click();assert.deepEqual((await bench()).sets.map(t=>t.w),[40,55,67.5,82.5,82.5,82.5,82.5]);
  await shot('work-after-warmup');
  await W('[data-a=done]').click();assert.equal(await W('[data-a=warmup]').count(),0);assert.equal(await W('[data-a=sug]').count(),0);
 });
@@ -47,10 +47,10 @@ await run('The next session offers last time’s own warm-ups',async()=>{
 });
 await run('A logged or planned set can be marked as a warm-up and back',async()=>{
  await past(60,8);await start();await W('[data-a=done]').click();await p.evaluate(()=>{const t=TEST.S.active.items[0].sets[1];t.w=70;TEST.renderAll();});await W('[data-a=done]').click();
- assert.equal((await bench()).sets[1].pr,1);await W('[data-a=edit-sets]').click();await shot('edit-sets');
+ assert.equal((await bench()).sets[1].pr,1);await W('[data-a=rest-min]').click();await W('[data-a=edit-sets]').click();await shot('edit-sets');
  await W('[data-a=set-wu][data-i="1"]').click();let x=await bench();assert.equal(x.sets[1].wu,1);assert.equal(x.sets[1].pr,undefined);assert.equal(await W('[data-a=set-wu][data-i="1"]').getAttribute('aria-pressed'),'true');
  await W('[data-a=set-wu][data-i="1"]').click();x=await bench();assert.equal(x.sets[1].wu,undefined);assert.equal(x.sets[1].pr,1);
- await W('[data-a=set-wu][data-i="3"]').click();await W('[data-a=edit-sets]').click();assert.deepEqual(await W('.set .ix').allInnerTexts().then(a=>a.map(t=>t.trim()).filter(Boolean)),['W1']);
+ await W('[data-a=set-wu][data-i="3"]').click();await W('[data-a=edit-sets]').click();assert.deepEqual(await W('.rail .wu .l').allInnerTexts().then(a=>a.map(t=>t.trim()).filter(Boolean)),['W1']);
 });
 await run('History can mark warm-ups, and Back to workout keeps them',async()=>{
  await past(80,8,[],[]);await start();await W('[data-a=warmup]').click();for(let i=0;i<5;i++)await W('[data-a=done]').click();await p.evaluate(()=>TEST.A.finish());

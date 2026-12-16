@@ -65,8 +65,8 @@ await step('library',async()=>{
 });
 await step('alternate',async()=>{
   await tap('[data-tab="home"]');await tap('[data-a="pick"][data-id="r2"]',400);
-  ok('alt choice shown before start',$$('.hero [data-a="alt-plan"]').length===2,$$('.hero [data-a="alt-plan"]').length);
-  await tap('.hero [data-a="alt-plan"][data-ex="rack-pull"]',300);
+  ok('alt choice shown before start',$$('.tl [data-a="alt-plan"]').length===2,$$('.tl [data-a="alt-plan"]').length);
+  await tap('.tl [data-a="alt-plan"][data-ex="rack-pull"]',300);
   const r2=st().routines.find(r=>r.id==='r2');ok('alt choosing half makes it the plan',r2.items[0].ex==='rack-pull'&&r2.items[0].alternate&&r2.items[0].alternate.ex==='deadlift',JSON.stringify(r2.items[0]).slice(0,120));
   await tap('[data-a="start"]',700);ok('alt workout starts with the half',st().active.items[0].ex==='rack-pull');
   ok('alt switch shown in workout',$$('#workout [data-a="alt-now"]').length===2);
@@ -167,9 +167,9 @@ await step('warm-ups and RPE suggestion',async()=>{
   await tap('[data-tab="home"]');await tap('[data-a="pick"][data-id="r1"]',400);await tap('[data-a="start"]',700);
   const n=st().active.items[0].sets.length,top0=st().active.items[0].sets[0].w;await tap('#workout [data-a="warmup"]');await tap('#workout [data-a="warmup"]');
   let s=st().active.items[0].sets;ok('warm-up: two ahead of the work',s.length===n+2&&s[0].wu&&s[1].wu&&!s[2].wu&&s[0].w<=s[1].w&&s[1].w<top0,s.map(t=>t.w+'x'+t.r));
-  ok('warm-up: labelled, without an RPE row',/Warm-up\s*01/i.test(q('#workout .live-head').textContent)&&!q('#workout .live .rpe'));
-  await tap('#workout [data-a="done"]',300);await tap('#workout [data-a="done"]',300);ok('warm-up: work still starts at set 01',/Set\s*01/i.test(q('#workout .live-head').textContent));
-  for(let i=0;i<n;i++){await tap('#workout [data-a="rpe"][data-v="10"]',60);await tap('#workout [data-a="done"]',200);}
+  ok('warm-up: labelled, without an RPE row',/Warm-up\s*1/i.test(q('#workout .live-head').textContent)&&!q('#workout .rpe'));
+  await tap('#workout [data-a="done"]',300);await tap('#workout [data-a="done"]',300);ok('warm-up: work still starts at set 1',/Set\s*1/i.test(q('#workout .live-head').textContent));
+  for(let i=0;i<n;i++){await tap('#workout [data-a="done"]',200);await tap('#workout [data-a="rpe"][data-v="10"]',60);}
   await tap('#workout [data-a="end"]',500);await tap(top+'[data-a="finish"]',1800);
   const z=st().sessions.at(-1);ok('warm-up: saved beside the work',z.items[0].sets.filter(t=>t.wu).length===2&&z.items[0].sets.length===n+2);
   ok('warm-up: summary counts work only',new RegExp(n+' sets').test(q('#summary').textContent)&&/2 warm-up/.test(q('#summary').textContent));
@@ -180,8 +180,8 @@ await step('warm-ups and RPE suggestion',async()=>{
   await tap('#workout [data-a="end"]',450);await tap(top+'[data-a="discard"]',500);
 });
 await step('home alignment with main lift selector',async()=>{
-  const dims=[];for(const id of ['r1','r2','r3','r4']){await tap('[data-a="pick"][data-id="'+id+'"]',400);dims.push([q('.hero').getBoundingClientRect().height,q('.hero-go').getBoundingClientRect().y]);}
-  ok('layout: all cards and START align',dims.every(d=>Math.abs(d[0]-dims[0][0])<1&&Math.abs(d[1]-dims[0][1])<1),JSON.stringify(dims));
+  const dims=[];for(const id of ['r1','r2','r3','r4']){await tap('[data-a="pick"][data-id="'+id+'"]',400);dims.push([q('.hero').getBoundingClientRect().height,q('.hero-go').getBoundingClientRect().y,q('.hero-name').getBoundingClientRect().bottom]);}
+  ok('layout: title and START stay in place',dims.every(d=>d.every((v,i)=>Math.abs(v-dims[0][i])<1)),JSON.stringify(dims));
 });
 ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
 document.title='SELFTEST '+(fails?'FAIL':'PASS');
