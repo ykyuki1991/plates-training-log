@@ -169,7 +169,7 @@ await step('warm-ups and RPE suggestion',async()=>{
   let s=st().active.items[0].sets;ok('warm-up: two ahead of the work',s.length===n+2&&s[0].wu&&s[1].wu&&!s[2].wu&&s[0].w<=s[1].w&&s[1].w<top0,s.map(t=>t.w+'x'+t.r));
   ok('warm-up: labelled, without an RPE row',/Warm-up\s*1/i.test(q('#workout .live-head').textContent)&&!q('#workout .rpe'));
   await tap('#workout [data-a="done"]',300);await tap('#workout [data-a="done"]',300);ok('warm-up: work still starts at set 1',/Set\s*1/i.test(q('#workout .live-head').textContent));
-  for(let i=0;i<n;i++){await tap('#workout [data-a="done"]',200);await tap('#workout [data-a="rpe"][data-v="10"]',60);}
+  for(let i=0;i<n;i++){await tap('#workout [data-a="done"]',200);if(i===1)ok('RPE: headed by the set just done, the next set below',/^\s*Set\s*2\s*RPE/i.test(q('#rest-next .sh').textContent)&&/^\s*Set\s*3/i.test(q('#rest-next .nx').textContent),q('#rest-next').textContent.slice(0,60));await tap('#workout [data-a="rpe"][data-v="10"]',60);}
   await tap('#workout [data-a="end"]',500);await tap(top+'[data-a="finish"]',1800);
   const z=st().sessions.at(-1);ok('warm-up: saved beside the work',z.items[0].sets.filter(t=>t.wu).length===2&&z.items[0].sets.length===n+2);
   ok('warm-up: summary counts work only',new RegExp(n+' sets').test(q('#summary').textContent)&&/2 warm-up/.test(q('#summary').textContent));

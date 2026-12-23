@@ -365,7 +365,13 @@ svg{display:block;flex:none}
 .rpe>.lbl{width:62px;flex:none;line-height:1.25}
 .rpe button{flex:1;height:44px;border-radius:var(--r-m);box-shadow:inset 0 0 0 1px var(--line-2);font-stretch:68%;font-weight:700;font-size:var(--t-xl);color:var(--ink-2);text-align:center;font-variant-numeric:tabular-nums}
 .rpe button[aria-pressed="true"]{background:var(--sel);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.2)}
-.w-body .rpe{margin:4px 0 6px}
+.rpe.aim{position:relative;gap:4px;margin:6px 0 0;padding:3px 3px 3px 10px;border-radius:13px;background:var(--raise)}
+.rpe.aim::before{content:"";position:absolute;left:var(--ax,0);bottom:100%;margin:0 0 -1px -9px;border:9px solid transparent;border-top:0;border-bottom:8px solid var(--raise)}
+.rpe.aim.off::before{display:none}
+.rpe.aim>.pt{--w:6px;--h:24px;--pc:var(--day)}
+.rpe.aim>.lbl{width:auto;min-width:46px;margin:0 5px 0 5px;white-space:nowrap}
+@media (max-width:359px){.rpe.aim>.pt{display:none}.rpe.aim>.lbl{margin-left:0}}
+.rpe.aim+.set-tools{margin-top:0}
 .match{display:flex;align-items:center;gap:8px;width:100%;height:44px;padding:0 12px;border-radius:var(--r-m);background:var(--raise);color:var(--ink-2);font-stretch:106%;font-weight:600;font-size:var(--t-lbl);letter-spacing:.05em;text-transform:uppercase}
 .match b{font-size:var(--t-xl);color:var(--ink);margin-left:auto;font-stretch:68%}
 .match:active{filter:brightness(1.25)}
@@ -390,6 +396,19 @@ svg{display:block;flex:none}
   .hint{height:44px}.hint .hb{height:36px}
 }
 @container wb (max-height:470px){.stage{display:none}}
+/* a note takes a line of its own: the bar and the numbers give a little so that the target stays in view */
+@container wb (max-height:660px){.w-body:has(.w-note) .stage{min-height:80px}.w-body:has(.w-note) .w-note{margin-top:6px;line-height:1.3}}
+@container wb (max-height:628px){
+  .w-title{font-size:var(--t-2x)}
+  .w-body:has(.w-note) .stage{min-height:62px}.w-body:has(.w-note) .stage .in{inset:3px 0 23px}
+  .w-body:has(.w-note) .dial.w{height:92px}.w-body:has(.w-note) .dial.r{height:73px;margin-top:0}
+  .w-body:has(.w-note) .read .big{font-size:80px}.w-body:has(.w-note) .read .big.sm{font-size:68px}.w-body:has(.w-note) .dial.r .big{font-size:54px}
+}
+@container wb (max-height:540px){
+  .w-body:has(.w-note) .stage{min-height:50px}
+  .w-body:has(.w-note) .dial.w{height:86px}.w-body:has(.w-note) .dial.r{height:69px}.w-body:has(.w-note) .read .sub{margin-top:6px}
+  .w-body:has(.w-note) .read .big{font-size:72px}.w-body:has(.w-note) .read .big.sm{font-size:64px}.w-body:has(.w-note) .dial.r .big{font-size:50px}
+}
 /* the one next thing to press, always in the same place */
 .w-dock{flex:none;position:relative;z-index:3;height:var(--dock);padding:8px var(--pad) 0;background:#000}
 .go{width:100%;height:64px;display:flex;align-items:center;justify-content:center;gap:10px}
@@ -435,7 +454,14 @@ svg{display:block;flex:none}
 .rest-view.still .face,.rest-view.still #rest-next{animation:none!important}
 #rest-next{flex:none;display:flex;flex-direction:column;gap:8px;padding:6px 0 8px}
 .nx{display:flex;align-items:center;gap:10px;width:100%;height:44px;border-top:1px solid var(--line);margin-top:2px}
-.nx .nm{flex:1;min-width:0;font-stretch:108%;font-weight:800;font-size:var(--t-m);line-height:1.1;letter-spacing:0;text-transform:uppercase;text-wrap:balance;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.sh{display:flex;align-items:center;gap:10px;height:26px}
+.sh .pt,.nx .pt{--w:7px;--h:22px;--pc:var(--day);flex:none}
+.nx .pt.ghost{background:#000;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.sh .nm,.nx .nm{flex:none;font-stretch:108%;font-weight:800;font-size:var(--t-m);line-height:1.1;letter-spacing:0;text-transform:uppercase;white-space:nowrap}
+.sh .num{margin-left:auto;font-size:var(--t-l)}
+.nx .ex{flex:1;min-width:0;font-size:var(--t-s);font-weight:600;line-height:1.15;color:var(--ink-2);white-space:normal;text-wrap:balance;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.nx .nm.ex{font-weight:800;font-size:var(--t-m);line-height:1.1;color:var(--ink)}
+.nx .lbl{flex:none}
 .nx .lbl b{font-size:var(--t-l);margin-left:2px}
 .nx svg{color:var(--ink-2);margin-right:-4px}
 .duo{display:grid;grid-template-columns:1.16fr 1fr;gap:16px;margin-top:-2px}
@@ -1654,9 +1680,19 @@ function ratedSet(){
 const setLab=(x,i)=>{const t=x.sets[i];if(!x.max)return setNo(x,i);const n=x.sets.slice(0,i+1).filter(q=>!!q.at===!!t.at).length;return t.at?'A'+n:String(n);};
 const setName=(x,i)=>{const t=x.sets[i],n=setLab(x,i).replace(/\D/g,'');return t.at?`Attempt ${n}`:t.wu?`Warm-up ${n}`:`Set ${n}`;};
 const setJa=(x,i)=>{const t=x.sets[i],n=setLab(x,i).replace(/\D/g,'');return t.at?`試技${n}回目`:t.wu?`ウォームアップ${n}`:`${n}セット目`;};
-function rpeRow(){
+/* the row names the set it rates before anything else; while resting it is headed like the set that comes next,
+   and beside the sets it hangs from that set's own plate (aim) */
+function rpeRow(rest){
   const q=S.settings.rpe&&ratedSet();if(!q)return '';
-  return `<div class="rpe" role="group" aria-label="RPE"><span class="lbl"${j(`${setJa(q.x,q.i)}のRPE＝きつさの自己評価（任意）。10が限界、8は「あと2回できた」`)}><b>RPE</b><br>${setName(q.x,q.i)}</span>${RPE_LEVELS.map(v=>`<button data-a="rpe" data-v="${v}" aria-pressed="${q.t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}>${v}</button>`).join('')}</div>`;
+  const n=setName(q.x,q.i),ja=j(`${setJa(q.x,q.i)}のRPE＝きつさの自己評価（任意）。10が限界、8は「あと2回できた」`),
+    b=RPE_LEVELS.map(v=>`<button data-a="rpe" data-v="${v}" aria-pressed="${q.t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}>${v}</button>`).join('');
+  return rest?`<p class="sh"${ja}><i class="pt"></i><b class="nm">${n}</b><span class="lbl">RPE</span><span class="num">${cell(q.t)}</span></p><div class="rpe" role="group" aria-label="${n} RPE">${b}</div>`
+    :`<div class="rpe aim" role="group" aria-label="${n} RPE" data-i="${q.i}"><i class="pt"></i><span class="lbl"${ja}><b>${n}</b><br>RPE</span>${b}</div>`;
+}
+function aimRpe(){
+  const e=$('#workout .rpe.aim'),r=$('#workout .rail'),s=e&&r&&r.children[e.dataset.i];if(!s)return;
+  const x=s.offsetLeft-r.scrollLeft+s.offsetWidth/2-(e.offsetLeft-r.offsetLeft);
+  e.style.setProperty('--ax',x.toFixed(1)+'px');e.classList.toggle('off',x<16||x>e.offsetWidth-16);
 }
 function matchRow(x,i){
   const t=x.sets[i],pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(x.max||t.wu||!pd||pd.w===t.w||t.w!==t.pw)return '';
@@ -1700,7 +1736,6 @@ function renderWorkout(){
     if(t)mid=`<div class="stage" id="stage">${stageHtml(x.ex,t.w)}</div><div class="live${U.hit?' hit':''}" id="live">${matchRow(x,ai)}${dials(x,ai,'',a.start)}</div>`;
     else if(!edit&&x.sets.length){const ws=work(x).filter(q=>q.done),lt=ws[ws.length-1]||x.sets[x.sets.length-1],v=ws.reduce((n,q)=>n+q.w*q.r,0),d=vsLast({ex:x.ex,max:x.max,sets:ws},a.start);
       mid=`<div class="stage" id="stage">${stageHtml(x.ex,lt.w)}</div><div class="tri w-done" id="live"><div${j(`完了：${ws.length}セット`)}><b>${ws.length}</b><span class="lbl">Sets</span></div><div${j(v?`この種目の総量：${fmtKg(v)}kg`:`合計回数：${ws.reduce((n,q)=>n+q.r,0)}回`)}><b>${v?fmtKg(v):ws.reduce((n,q)=>n+q.r,0)}<span class="lbl">${v?'KG':'REPS'}</span></b><span class="lbl">${v?'Volume':'Total'}</span></div><div${j(d?`前回との差（${d.un==='KG'?'推定1RM':'最高回数'}）：${sgn(d.d)}${f1(Math.abs(d.d))}${d.un==='KG'?'kg':'回'}`:'前回の記録なし')}><b${d&&d.d>0?' class="up"':''}>${d?(d.d?sgn(d.d)+f1(Math.abs(d.d)):'±0'):'—'}</b><span class="lbl">vs last</span></div></div>`;}
-    if(!rv&&!edit)mid+=rpeRow();
     if(edit)dock=`<button class="go bar-btn" data-a="edit-sets"${j('セットの編集を終える')}>Done editing</button>`;
     else if(t)dock=t.at?`<div class="go-split"><button class="btn line miss" data-a="miss"${j('失敗（挙がらなかった）')}>Missed</button><button class="go bar-btn" data-a="done"${j('成功（挙がった）')}>${ic('check',20,2.6)}Made it</button></div>`
       :`<button class="go bar-btn" data-a="done"${j(`${setJa(x,ai)}を完了（記録して休憩へ）`)}>${ic('check',20,2.6)}${setName(x,ai)} done</button>`;
@@ -1714,7 +1749,7 @@ function renderWorkout(){
       ${alt}
       ${!mx&&last&&last.it.note&&!edit?`<p class="w-note"${j('前回この種目に書いたメモ')}><span class="lbl">Last note</span><span>${esc(last.it.note)}</span></p>`:''}
       ${x.note&&!edit?`<p class="w-note"${j('今日のメモ')}><span class="lbl">Note</span><span>${esc(x.note)}</span></p>`:''}
-      <div class="live-head">${hd}${edit?'':hr}</div>${rows}
+      <div class="live-head">${hd}${edit?'':hr}</div>${rows}${rv||edit?'':rpeRow()}
       <div class="set-tools">${tools}</div>
       ${sug}${mid}`;
   }
@@ -1724,6 +1759,7 @@ function renderWorkout(){
   inner.dataset.k=key;U.swap=false;
   const nb=inner.querySelector('.w-body'),rl=inner.querySelector('.rail');if(keep)nb.scrollTop=y;
   if(rl){const c=rl.querySelector('.cur');rl.scrollLeft=keep?rx:0;if(c&&rl.scrollWidth>rl.clientWidth)rl.scrollLeft=Math.max(0,c.offsetLeft-rl.clientWidth/2+c.offsetWidth/2);}
+  if(rl)rl.addEventListener('scroll',aimRpe,{passive:true});aimRpe();
   renderRest(x,rv);
   el.classList.add('open');U.fresh=-1;U.pop=-1;U.hit=false;updateRest();
 }
@@ -1743,9 +1779,9 @@ function restFace(sig){
 }
 function renderRest(x,rv){
   const el=$('#rest-next'),a=S.active;if(!rv||!x){el.innerHTML='';return;}
-  const i=x.sets.findIndex(open),nx=nextEx(a);let h=rpeRow();
-  if(i>=0){const l=lastSet(x,i,a.start);h+=`<button class="nx" data-a="rest-min"${j(`次：${nj(x)||nm(x)} ${setJa(x,i)}（タップでセットの画面へ）`)}><span class="nm">${esc(nm(x))}</span><span class="lbl">${l?`Last <b class="num">${cell(l)}</b>`:`Target <b class="num">${x.reps}</b>`}</span>${ic('right',18)}</button>${matchRow(x,i)}<div class="duo">${dials(x,i,'r-',a.start)}</div>`;}
-  else if(nx>=0){const y=a.items[nx],t=y.sets.find(open);h+=`<button class="nx" data-a="next-ex"${j(`次の種目：${nj(y)||nm(y)}　${t.w>0?fw(t.w)+'kg':'自重'} × ${t.r}回`)}><span class="nm">${esc(nm(y))}</span><span class="lbl"><b class="num">${cell(t)}</b></span>${ic('right',18)}</button>`;}
+  const i=x.sets.findIndex(open),nx=nextEx(a);let h=rpeRow(true);
+  if(i>=0){const l=lastSet(x,i,a.start);h+=`<button class="nx" data-a="rest-min"${j(`次：${nj(x)||nm(x)} ${setJa(x,i)}（タップでセットの画面へ）`)}><i class="pt ghost"></i><b class="nm">${setName(x,i)}</b><span class="ex">${esc(nm(x))}</span><span class="lbl">${l?`Last <b class="num">${cell(l)}</b>`:`Target <b class="num">${x.reps}</b>`}</span>${ic('right',18)}</button>${matchRow(x,i)}<div class="duo">${dials(x,i,'r-',a.start)}</div>`;}
+  else if(nx>=0){const y=a.items[nx],t=y.sets.find(open);h+=`<button class="nx" data-a="next-ex"${j(`次の種目：${nj(y)||nm(y)}　${t.w>0?fw(t.w)+'kg':'自重'} × ${t.r}回`)}><i class="pt ghost"></i><b class="nm ex">${esc(nm(y))}</b><span class="lbl"><b class="num">${cell(t)}</b></span>${ic('right',18)}</button>`;}
   el.innerHTML=h;
 }
 function restSize(){const b=$('#rest');if(!b||!b.clientHeight)return;b.style.setProperty('--D',Math.floor(Math.min(b.clientWidth-16,b.clientHeight-4,440))+'px');}
