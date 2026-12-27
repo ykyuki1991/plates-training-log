@@ -108,7 +108,7 @@ await run('The workout tools fit on one line at 320, 375, 390 and 430 px',async(
 await run('RPE is an input of the set on the button, never of the one before',async()=>{
  const one=()=>p.locator('#workout .rpe'),sets=()=>p.evaluate(()=>TEST.S.active.items[0].sets.map(t=>[t.rpe||0,t.done?1:0])),wait=()=>p.waitForTimeout(450),pick=v=>one().locator(`[data-v="${v}"]`).click(),log=async()=>{await p.locator('#workout [data-a=done]').click();await wait();};
  /* whatever the screen: one row, named after the same set as the button under it, with only that set's own choice pressed */
- const on=async(n,v)=>{assert.equal(await one().count(),1);assert(new RegExp('^SET\\s*'+n+'\\s*RPE','i').test(await one().innerText()));assert(new RegExp('SET '+n+' DONE','i').test(await p.locator('.w-dock').innerText()));
+ const on=async(n,v)=>{assert.equal(await one().count(),1);assert.equal(await one().getAttribute('aria-label'),`Set ${n} RPE`);assert(/^RPE\s+8\s/i.test(await one().innerText())&&!/SET/i.test(await one().innerText()));assert(new RegExp('SET '+n+' DONE','i').test(await p.locator('.w-dock').innerText()));
   assert.deepEqual(await one().locator('[aria-pressed=true]').allInnerTexts(),v?[String(v)]:[]);const r=await one().boundingBox(),d=await p.locator('.w-dock [data-a=done]').boundingBox();assert(r.y+r.height<=d.y&&d.y-r.y-r.height<40);};
  await p.locator('[data-a=start]').click();await wait();await on(1);await pick(9);await on(1,9);assert.deepEqual((await sets()).slice(0,2),[[9,0],[0,0]]);assert(/RPE 9/.test(await p.locator('.rail .set').nth(0).innerText()));
  await p.reload();await wait();await p.evaluate(()=>{TEST.U.workoutOpen=true;TEST.renderAll();});await on(1,9);
@@ -122,9 +122,9 @@ await run('RPE is an input of the set on the button, never of the one before',as
  await pick(9);await p.evaluate(()=>{TEST.S.active.items[0].sets[3].wu=1;TEST.renderAll();});assert.equal(await one().count(),0);await log();assert.deepEqual((await sets())[3],[0,1]);
 });
 await run('RPE row stays above the button on every size',async()=>{
- for(const [width,height] of [[402,874],[402,778],[402,690],[375,728],[375,647]])for(const extra of [0,1]){await p.setViewportSize({width,height});
+ for(const [width,height] of [[402,874],[402,778],[402,690],[375,728],[375,647],[320,693]])for(const extra of [0,1]){await p.setViewportSize({width,height});
   await past(80,8,[8,8,8,8]);await p.evaluate(e=>{if(e)TEST.S.sessions[0].items[0].note='Seat 4, elbows in';TEST.renderAll();},extra);await start();await p.waitForTimeout(500);assert.equal(await W('.hint').count(),1);
-  const m=await p.evaluate(()=>{const b=document.querySelector('.w-body'),r=b.querySelector('.rpe').getBoundingClientRect(),d=document.querySelector('.w-dock [data-a=done]').getBoundingClientRect();return {over:b.scrollHeight-b.clientHeight,gap:d.top-r.bottom,moved:getComputedStyle(document.querySelector('#live')).transform.replace(/^matrix\(1, 0, 0, 1, 0, 0\)$/,'none')};});assert(m.over<=0&&m.gap>=7&&m.moved==='none',JSON.stringify({width,height,extra,m}));
+  const m=await p.evaluate(()=>{const b=document.querySelector('.w-body'),r=b.querySelector('.rpe').getBoundingClientRect(),d=document.querySelector('.w-dock [data-a=done]').getBoundingClientRect();const l=b.querySelector('.rpe>.lbl').getBoundingClientRect(),c=[...b.querySelectorAll('.rpe button')].map(e=>{const q=e.getBoundingClientRect();return q.left+q.width/2;});return {name:c[0]-l.right,centre:Math.abs(c[2]-innerWidth/2),over:b.scrollHeight-b.clientHeight,gap:d.top-r.bottom,moved:getComputedStyle(document.querySelector('#live')).transform.replace(/^matrix\(1, 0, 0, 1, 0, 0\)$/,'none')};});assert(m.name>=3&&m.centre<1&&m.over<=0&&m.gap>=7&&m.moved==='none',JSON.stringify({width,height,extra,m}));
   await p.evaluate(()=>TEST.A.discard());}
  await p.setViewportSize({width:390,height:844});
 });

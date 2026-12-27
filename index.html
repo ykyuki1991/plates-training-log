@@ -367,12 +367,23 @@ svg{display:block;flex:none}
 .big b.dn{animation:rollD .26s var(--ease)}
 @keyframes rollU{from{transform:translateY(42%);opacity:0}}
 @keyframes rollD{from{transform:translateY(-42%);opacity:0}}
-.rpe{display:flex;align-items:center;gap:6px}
-.rpe>.lbl{min-width:58px;flex:none;line-height:1.25;white-space:nowrap}
-.live>.rpe{margin-top:10px}
-@container wb (min-height:661px){.live>.rpe{margin:14px 0 6px}.stage{max-height:236px}}
-.rpe button{flex:1;height:44px;border-radius:var(--r-m);box-shadow:inset 0 0 0 1px var(--line-2);font-stretch:68%;font-weight:700;font-size:var(--t-xl);color:var(--ink-2);text-align:center;font-variant-numeric:tabular-nums}
-.rpe button[aria-pressed="true"]{background:var(--sel);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.2)}
+/* effort is read off a scale, engraved like the rest clock: it runs from 8 to the limit at 10, and the chosen mark lights up */
+.rpe{position:relative;display:flex;height:52px}
+.rpe>.lbl{position:absolute;left:0;top:-2px;line-height:1}
+.rpe::before{content:"";position:absolute;left:10%;right:10%;top:0;height:7px;background:repeating-linear-gradient(90deg,var(--line-2) 0 1px,transparent 1px 2.5%)}
+.rpe button{position:relative;flex:1;padding-top:10px;font-stretch:68%;font-weight:700;font-size:var(--t-xl);line-height:1;color:var(--ink-2);text-align:center;font-variant-numeric:tabular-nums}
+.rpe button::before{content:"";position:absolute;left:50%;top:0;width:1px;height:11px;background:var(--ink-2)}
+.rpe button b{display:block;font-weight:inherit}
+.rpe button[aria-pressed="true"]{color:var(--ink);font-size:34px}
+.rpe button[aria-pressed="true"]::before{width:3px;height:14px;margin-left:-1px;border-radius:0 0 1px 1px;background:var(--day)}
+.rpe button.new b{animation:grow .3s var(--ease) backwards}
+.rpe button.new::before{animation:mark .3s var(--ease) backwards}
+@keyframes grow{from{transform:scale(.6);color:var(--ink-2)}}
+@keyframes mark{from{transform:scaleY(0)}}
+.live>.rpe{margin-top:14px}
+@container wb (min-height:661px){.live>.rpe{margin-top:18px}.stage{max-height:236px}}
+#rest-next>.rpe{margin-top:6px}
+@media (max-width:359px){.rpe>.lbl{font-stretch:75%;font-size:10px;letter-spacing:0}}
 .match{display:flex;align-items:center;gap:8px;width:100%;height:44px;padding:0 12px;border-radius:var(--r-m);background:var(--raise);color:var(--ink-2);font-stretch:106%;font-weight:600;font-size:var(--t-lbl);letter-spacing:.05em;text-transform:uppercase}
 .match b{font-size:var(--t-xl);color:var(--ink);margin-left:auto;font-stretch:68%}
 .match:active{filter:brightness(1.25)}
@@ -390,23 +401,24 @@ svg{display:block;flex:none}
 @container wb (max-height:540px){
   .w-title-row{margin-top:-4px;height:40px}
   .live-head{margin-top:6px}
-  .live>.rpe{margin-top:8px}
   .dial.w{height:94px}.dial.r{height:72px;margin-top:0}
   .read .big{font-size:80px}.read .big.sm{font-size:68px}.dial.r .big{font-size:54px}
   .hint{height:44px}.hint .hb{height:36px}
-  .w-body:has(.hint):has(.alt-row,.w-note) .hint{height:40px}.w-body:has(.hint):has(.alt-row,.w-note) .hb{height:34px}
-  .w-body:has(.hint):has(.alt-row,.w-note) .set-tools{margin:0}.w-body:has(.hint):has(.alt-row,.w-note) .set-tools button{height:38px}
-  .alt-row.w{margin-top:4px}
 }
 @container wb (max-height:470px){.stage{display:none}}
 /* a note takes a line of its own: the numbers give a little so that everything stays in view */
-@container wb (max-height:660px){.w-body:has(.w-note) .w-note{margin-top:6px;line-height:1.3}.w-body:has(.w-note):has(.hint) .w-title:has(+.alt-row){display:none}}
+@container wb (max-height:660px){.w-body:has(.w-note) .w-note{margin-top:6px;line-height:1.3}.w-body:has(.w-note):has(.hint) .w-title:has(+.alt-row){display:none}.w-body:has(.w-note):has(.hint):has(.alt-row) .rpe{height:46px;margin-top:6px}}
 @container wb (max-height:628px){
   .w-title{font-size:var(--t-2x)}
+  .w-body:has(.hint):has(.alt-row,.w-note) .hint{height:40px}.w-body:has(.hint):has(.alt-row,.w-note) .hb{height:34px}
+  .w-body:has(.hint):has(.alt-row,.w-note) .set-tools{margin:0}.w-body:has(.hint):has(.alt-row,.w-note) .set-tools button{height:38px}
+  .alt-row.w{margin-top:4px}
+  .live>.rpe{height:48px;margin-top:10px}
   .w-body:has(.w-note) .dial.w{height:92px}.w-body:has(.w-note) .dial.r{height:73px;margin-top:0}
   .w-body:has(.w-note) .read .big{font-size:80px}.w-body:has(.w-note) .read .big.sm{font-size:68px}.w-body:has(.w-note) .dial.r .big{font-size:54px}
 }
 @container wb (max-height:540px){
+  .live>.rpe{height:46px}.live>.rpe button[aria-pressed="true"]{font-size:30px}
   .w-body:has(.w-note) .dial.w{height:86px}.w-body:has(.w-note) .dial.r{height:69px}.w-body:has(.w-note) .read .sub{margin-top:6px}
   .w-body:has(.w-note) .read .big{font-size:72px}.w-body:has(.w-note) .read .big.sm{font-size:64px}.w-body:has(.w-note) .dial.r .big{font-size:50px}
 }
@@ -1676,7 +1688,7 @@ const setJa=(x,i)=>{const t=x.sets[i],n=setLab(x,i).replace(/\D/g,'');return t.a
 /* effort is an input of the set itself, like its weight and reps: chosen on that set, logged by its own button */
 function rpeRow(x,i){
   const t=x.sets[i];if(!S.settings.rpe||!t||t.wu)return '';const n=setName(x,i);
-  return `<div class="rpe" role="group" aria-label="${n} RPE"><span class="lbl"${j(`${setJa(x,i)}のRPE＝きつさの自己評価（任意）。10が限界、8は「あと2回できた」`)}><b>${n}</b><br>RPE</span>${RPE_LEVELS.map(v=>`<button data-a="rpe" data-v="${v}" aria-pressed="${t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}>${v}</button>`).join('')}</div>`;
+  return `<div class="rpe" role="group" aria-label="${n} RPE"><span class="lbl"${j(`${setJa(x,i)}のRPE＝きつさの自己評価（任意）。10が限界、8は「あと2回できた」`)}>RPE</span>${RPE_LEVELS.map(v=>`<button${U.rpe&&t.rpe===v?' class="new"':''} data-a="rpe" data-v="${v}" aria-pressed="${t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}><b>${v}</b></button>`).join('')}</div>`;
 }
 function matchRow(x,i){
   const t=x.sets[i],pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(x.max||t.wu||!pd||pd.w===t.w||t.w!==t.pw)return '';
@@ -2051,7 +2063,7 @@ step(el){const t=liveSet();if(!t)return;const f=el.dataset.f,d=+el.dataset.d;if(
 pad(el){const t=liveSet();if(!t)return;const f=el.dataset.f;
   if(f==='w')openSheet({type:'pad',label:'Weight',ja:'重量',unit:'KG',str:fw(t.w),fresh:true,decimal:true,step:exSetting(S.active.items[S.active.cur].ex,'step'),onOk:v=>{t.w=v;refresh();}});
   else openSheet({type:'pad',label:'Reps',ja:'回数',unit:'REPS',str:String(t.r),fresh:true,decimal:false,step:1,onOk:v=>{t.r=Math.max(1,Math.round(v));refresh();}});},
-rpe(el){const t=liveSet();if(!t||t.wu)return;const v=+el.dataset.v;if(t.rpe===v)delete t.rpe;else t.rpe=v;Snd.tick(1);save();renderWorkout();},
+rpe(el){const t=liveSet();if(!t||t.wu)return;const v=+el.dataset.v;if(t.rpe===v)delete t.rpe;else t.rpe=v;Snd.tick(1);save();U.rpe=true;renderWorkout();U.rpe=false;},
 done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex(open);if(i<0)return;const t=x.sets[i],rc=el.getBoundingClientRect(),hex=hexOf(a.color);
   t.done=true;if(t.wu)delete t.rpe;
   const base=bestBefore(x.ex,a.start);let pr=null,nmx=null;
