@@ -23,7 +23,7 @@ await run('Warm-ups are added ahead of the work, one per tap, and the day can st
  assert(/WARM-UP\s*1\s*\/\s*3/i.test(await W('.live-head').innerText()));assert.equal(await W('.rpe').count(),0);
  await shot('warmup-live');
  for(let i=0;i<3;i++)await W('[data-a=done]').click();
- assert.equal(await W('.rpe').count(),0);assert(/SET\s*1\s*\/\s*4/i.test(await W('.live-head').innerText()));assert.equal(await W('.match').count(),0);
+ assert.equal(await W('.rpe').count(),1);assert(/SET\s*1\s*\/\s*4/i.test(await W('.live-head').innerText()));assert.equal(await W('.match').count(),0);
  await W('[data-a=rest-min]').click();await W('[data-a=sug]').click();assert.deepEqual((await bench()).sets.map(t=>t.w),[40,55,67.5,82.5,82.5,82.5,82.5]);
  await shot('work-after-warmup');
  await W('[data-a=done]').click();assert.equal(await W('[data-a=warmup]').count(),0);assert.equal(await W('[data-a=sug]').count(),0);
@@ -43,7 +43,7 @@ await run('Warm-ups never count as work: records, volume, sets, charts and the n
 await run('The next session offers last time’s own warm-ups',async()=>{
  await past(80,8,[],[[20,10],[50,6]]);await start();assert.equal((await bench()).sets.length,4);
  for(let i=0;i<3;i++)await W('[data-a=warmup]').click();assert.deepEqual((await bench()).sets.slice(0,3).map(t=>[t.w,t.r]),[[20,10],[50,6],[67.5,3]]);
- assert(!(await W('.w-prev').innerText()).includes('20'));
+ assert(!/20\s*×/.test(await W('.w-prev').innerText()));
 });
 await run('A logged or planned set can be marked as a warm-up and back',async()=>{
  await past(60,8);await start();await W('[data-a=done]').click();await p.evaluate(()=>{const t=TEST.S.active.items[0].sets[1];t.w=70;TEST.renderAll();});await W('[data-a=done]').click();
@@ -105,20 +105,28 @@ await run('The workout tools fit on one line at 320, 375, 390 and 430 px',async(
   await W('[data-a=edit-sets]').click();const e=await p.evaluate(()=>{const w=document.querySelector('#workout .w-body');return w.scrollWidth-w.clientWidth;});assert(e<=0,'edit '+width+' '+e);await shot('edit-'+width);await W('[data-a=edit-sets]').click();}
  await p.setViewportSize({width:390,height:844});
 });
-await run('RPE names the set it rates and keeps away from the next one',async()=>{
- const R=s=>p.locator('#rest-next '+s),sets=()=>p.evaluate(()=>TEST.S.active.items[0].sets.map(t=>t.rpe||0)),box=async l=>{const r=await l.boundingBox();return {t:r.y,b:r.y+r.height,c:r.x+r.width/2};};
- const aimed=async i=>{const v=await p.evaluate(i=>{const e=document.querySelector('.rpe.aim'),r=document.querySelectorAll('.rail .set')[i].querySelector('.pt').getBoundingClientRect();return {off:e.classList.contains('off'),d:Math.abs(e.getBoundingClientRect().left+parseFloat(e.style.getPropertyValue('--ax'))-(r.left+r.width/2))};},i);assert(!v.off&&v.d<1.5,JSON.stringify(v));};
- await p.locator('[data-a=start]').click();await p.waitForTimeout(400);assert.equal(await p.locator('#workout .rpe').count(),0);
- for(const i of [0,1]){
-  await p.locator('#workout [data-a=done]').click();await p.waitForTimeout(700);
-  assert(new RegExp('^SET\\s*'+(i+1)+'\\s*RPE','i').test(await R('.sh').innerText()));assert(new RegExp('^SET\\s*'+(i+2)+'\\b','i').test(await R('.nx').innerText()));
-  const h=await box(R('.sh')),r=await box(R('.rpe')),n=await box(R('.nx'));assert(h.b<=r.t+1&&r.b<=n.t+1);
-  if(!i){await R('[data-a=rpe][data-v="9"]').click();assert.deepEqual((await sets()).slice(0,3),[9,0,0]);}
-  await R('.nx').click();await p.waitForTimeout(400);
-  const e=p.locator('.w-body .rpe.aim');assert.equal(await p.locator('#workout .rpe').count(),1);assert(new RegExp('^SET\\s*'+(i+1)+'\\s*RPE','i').test(await e.innerText()));await aimed(i);
-  assert((await box(e)).b<=(await box(p.locator('#stage'))).t+1);assert(new RegExp('SET '+(i+2)+' DONE','i').test(await p.locator('.w-dock').innerText()));
-  if(i){await e.locator('[data-v="8.5"]').click();assert.deepEqual((await sets()).slice(0,3),[9,8.5,0]);await aimed(1);}
- }
+await run('RPE is an input of the set on the button, never of the one before',async()=>{
+ const one=()=>p.locator('#workout .rpe'),sets=()=>p.evaluate(()=>TEST.S.active.items[0].sets.map(t=>[t.rpe||0,t.done?1:0])),wait=()=>p.waitForTimeout(450),pick=v=>one().locator(`[data-v="${v}"]`).click(),log=async()=>{await p.locator('#workout [data-a=done]').click();await wait();};
+ /* whatever the screen: one row, named after the same set as the button under it, with only that set's own choice pressed */
+ const on=async(n,v)=>{assert.equal(await one().count(),1);assert.equal(await one().getAttribute('aria-label'),`Set ${n} RPE`);assert(/^RPE\s+8\s/i.test(await one().innerText())&&!/SET/i.test(await one().innerText()));assert(new RegExp('SET '+n+' DONE','i').test(await p.locator('.w-dock').innerText()));
+  assert.deepEqual(await one().locator('[aria-pressed=true]').allInnerTexts(),v?[String(v)]:[]);const r=await one().boundingBox(),d=await p.locator('.w-dock [data-a=done]').boundingBox();assert(r.y+r.height<=d.y&&d.y-r.y-r.height<40);};
+ await p.locator('[data-a=start]').click();await wait();await on(1);await pick(9);await on(1,9);assert.deepEqual((await sets()).slice(0,2),[[9,0],[0,0]]);assert(/RPE 9/.test(await p.locator('.rail .set').nth(0).innerText()));
+ await p.reload();await wait();await p.evaluate(()=>{TEST.U.workoutOpen=true;TEST.renderAll();});await on(1,9);
+ await log();await on(2);assert(!/SET\s*1\b/i.test(await p.locator('#rest-next').innerText()));assert(/^SET\s*2\b/i.test(await p.locator('#rest-next .nx').innerText()));
+ await pick(8.5);await on(2,8.5);await log();await on(3);assert.deepEqual((await sets()).slice(0,3),[[9,1],[8.5,1],[0,0]]);
+ await p.locator('#rest-next .nx').click();await wait();await on(3);
+ /* a finished set opens again with its own weight, reps and RPE */
+ await p.locator('.rail [data-a=undo][data-i="0"]').click();await wait();await on(1,9);await pick(10);await log();await on(3);assert.deepEqual((await sets()).slice(0,3),[[10,1],[8.5,1],[0,0]]);
+ await p.locator('#rest-next .nx').click();await wait();await pick(8);await pick(8);await on(3);await pick(8);await p.locator('[data-a=skip]').click();await wait();assert.deepEqual((await sets())[2],[0,0]);await on(4);
+ /* a set turned into a warm-up keeps no RPE */
+ await pick(9);await p.evaluate(()=>{TEST.S.active.items[0].sets[3].wu=1;TEST.renderAll();});assert.equal(await one().count(),0);await log();assert.deepEqual((await sets())[3],[0,1]);
+});
+await run('RPE row stays above the button on every size',async()=>{
+ for(const [width,height] of [[402,874],[402,778],[402,690],[375,728],[375,647],[320,693]])for(const extra of [0,1]){await p.setViewportSize({width,height});
+  await past(80,8,[8,8,8,8]);await p.evaluate(e=>{if(e)TEST.S.sessions[0].items[0].note='Seat 4, elbows in';TEST.renderAll();},extra);await start();await p.waitForTimeout(500);assert.equal(await W('.hint').count(),1);
+  const m=await p.evaluate(()=>{const b=document.querySelector('.w-body'),r=b.querySelector('.rpe').getBoundingClientRect(),d=document.querySelector('.w-dock [data-a=done]').getBoundingClientRect();const l=b.querySelector('.rpe>.lbl').getBoundingClientRect(),c=[...b.querySelectorAll('.rpe button')].map(e=>{const q=e.getBoundingClientRect();return q.left+q.width/2;});return {name:c[0]-l.right,centre:Math.abs(c[2]-innerWidth/2),over:b.scrollHeight-b.clientHeight,gap:d.top-r.bottom,moved:getComputedStyle(document.querySelector('#live')).transform.replace(/^matrix\(1, 0, 0, 1, 0, 0\)$/,'none')};});assert(m.name>=3&&m.centre<1&&m.over<=0&&m.gap>=7&&m.moved==='none',JSON.stringify({width,height,extra,m}));
+  await p.evaluate(()=>TEST.A.discard());}
+ await p.setViewportSize({width:390,height:844});
 });
 console.log(JSON.stringify({engine,results},null,2));await b.close();if(results.some(r=>!r.ok))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exit(1)});
