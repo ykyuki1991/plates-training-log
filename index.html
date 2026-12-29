@@ -160,6 +160,16 @@ svg{display:block;flex:none}
 .tl .alt-seg{max-width:236px}
 .tl .alt-seg button{height:38px}
 .hero-empty{padding:16px 0;color:var(--ink-2)}
+/* a program day: its bench leads the list, and the day can be turned round just above it */
+.tl .dp{display:flex;flex-direction:column;justify-content:center;gap:5px;min-height:56px;text-align:left}
+.tl .dp .lbl{display:flex;flex-wrap:wrap;gap:3px 10px;line-height:1.15;letter-spacing:.02em}
+.dup-seg{margin:4px 0}
+.dup-seg button{height:40px;padding:0 4px!important}
+.week .pt.ghost.bn{--w:9px;--h:32px;box-shadow:inset 0 0 0 1.5px var(--c)}
+.goal.pg{row-gap:10px;border-top:1px solid var(--line);margin-top:16px}
+.goal.pg .nm{display:flex;flex-direction:column;gap:5px;line-height:1.2}
+.goal.pg+.dash{border-top:0;margin-top:0}
+.sec+.goal.pg{border-top:0;margin-top:0}
 .bar-btn{position:relative;overflow:hidden;background:var(--alloy);color:#000;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.3);border-radius:14px;font-stretch:120%;font-weight:800;font-size:var(--t-l);letter-spacing:.08em;text-transform:uppercase;transition:transform .12s,filter .12s}
 .bar-btn::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:34%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.9),transparent);transform:skewX(-18deg) translateX(-200%);pointer-events:none}
 .bar-btn.gleam::after{animation:gleam 1.1s var(--ease) both}
@@ -380,6 +390,16 @@ svg{display:block;flex:none}
 .rpe button.new::before{animation:mark .3s var(--ease) backwards}
 @keyframes grow{from{transform:scale(.6);color:var(--ink-2)}}
 @keyframes mark{from{transform:scaleY(0)}}
+/* the program's scale is longer than the row: it opens on the target, marked along its edge, and slides from 5 to 10 */
+.rpe.wide::before{display:none}
+.rpe.wide>.lbl{z-index:1;left:calc(var(--pad)*-1);padding:0 5px 0 var(--pad);background:#000}
+.rpe .trk{flex:1;min-width:0;margin:0 calc(var(--pad)*-1);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-padding:0 var(--pad);-webkit-mask:linear-gradient(90deg,transparent,#000 var(--pad),#000 calc(100% - var(--pad)),transparent);mask:linear-gradient(90deg,transparent,#000 var(--pad),#000 calc(100% - var(--pad)),transparent)}
+.rpe .trk::-webkit-scrollbar{display:none}
+.rpe .in{--one:calc((100% - var(--pad)*2)/11);position:relative;display:flex;box-sizing:content-box;width:calc((100% - var(--pad)*2)*2.2);height:100%;padding:0 var(--pad)}
+.rpe .in::before{content:"";position:absolute;left:calc(var(--pad) + var(--one)/2);right:calc(var(--pad) + var(--one)/2);top:0;height:7px;background:repeating-linear-gradient(90deg,var(--line-2) 0 1px,transparent 1px 1%)}
+.rpe .in::after{content:"";position:absolute;left:calc(var(--pad) + var(--one)*(var(--a) + .5));width:calc(var(--one)*var(--n));top:0;height:2px;background:var(--day)}
+.rpe .in button{flex:1;scroll-snap-align:start}
+.rpe .o{color:var(--ink-3)}
 .live>.rpe{margin-top:14px}
 @container wb (min-height:661px){.live>.rpe{margin-top:18px}.stage{max-height:236px}}
 #rest-next>.rpe{margin-top:6px}
@@ -387,6 +407,9 @@ svg{display:block;flex:none}
 .match{display:flex;align-items:center;gap:8px;width:100%;height:44px;padding:0 12px;border-radius:var(--r-m);background:var(--raise);color:var(--ink-2);font-stretch:106%;font-weight:600;font-size:var(--t-lbl);letter-spacing:.05em;text-transform:uppercase}
 .match b{font-size:var(--t-xl);color:var(--ink);margin-left:auto;font-stretch:68%}
 .match:active{filter:brightness(1.25)}
+/* what the last set's effort says about this one: in the place of the row above, never beside it */
+.hint.adj{height:44px}.hint.adj .hb{height:36px}
+.hint.adj.dn svg{transform:rotate(180deg)}
 /* short screens (Safari with its bars, small phones): everything still fits without scrolling */
 @container wb (max-height:628px){
   .w-title:has(+.alt-row){display:none}
@@ -405,7 +428,9 @@ svg{display:block;flex:none}
   .read .big{font-size:80px}.read .big.sm{font-size:68px}.dial.r .big{font-size:54px}
   .hint{height:44px}.hint .hb{height:36px}
 }
-@container wb (max-height:470px){.stage{display:none}}
+@container wb (max-height:470px){.stage{display:none}
+  .w-body:has(.adj) .dial.w{height:80px}.w-body:has(.adj) .dial.r{height:64px}.w-body:has(.adj) .read .big{font-size:66px}.w-body:has(.adj) .read .big.sm{font-size:58px}.w-body:has(.adj) .dial.r .big{font-size:46px}.w-body:has(.adj) .read .sub{margin-top:5px}
+  .w-body:has(.adj) .set-tools{margin:0}.w-body:has(.adj) .set-tools button{height:36px}.w-body:has(.adj) .hint.adj{height:40px;margin:0}.w-body:has(.adj) .stepper{width:54px;height:54px}.w-body:has(.adj) .live>.rpe{margin-top:4px}}
 /* a note takes a line of its own: the numbers give a little so that everything stays in view */
 @container wb (max-height:660px){.w-body:has(.w-note) .w-note{margin-top:6px;line-height:1.3}.w-body:has(.w-note):has(.hint) .w-title:has(+.alt-row){display:none}.w-body:has(.w-note):has(.hint):has(.alt-row) .rpe{height:46px;margin-top:6px}}
 @container wb (max-height:628px){
@@ -630,6 +655,27 @@ button.x:disabled{opacity:.2}
 .trow>.pt{--w:8px;--h:34px;--pc:var(--c)}
 .trow .row-main{flex:1}
 .trow svg{color:var(--ink-3)}
+
+/* the eight weeks: a bar for each, and a plate for each day once it is done */
+.pgm{display:grid;grid-template-columns:32px repeat(3,minmax(0,1fr)) auto;margin-top:8px;--day:var(--red)}
+.pgm>*{border-bottom:1px solid var(--line);min-height:58px;display:flex;align-items:center;min-width:0}
+.pgm>.lbl{min-height:32px;color:var(--ink-3)}
+.pgm .wk{font-size:var(--t-xl);color:var(--ink-2)}
+.pgm .rp{justify-content:flex-end;font-size:var(--t-m);color:var(--ink-2)}
+.pgm .ce{gap:9px;text-align:left}
+.pgm .ce .pt{--w:6px;--h:28px;--pc:var(--day)}
+.pgm .ce .v{display:flex;flex-direction:column;gap:5px;line-height:1;color:var(--ink-2)}
+.pgm .ce .v b{font-weight:inherit;font-size:var(--t-xl)}
+.pgm .ce .v small{font-size:var(--t-s);font-weight:600;color:var(--ink-3)}
+.pgm .ce.done .v,.pgm .ce.cur .v{color:var(--ink)}
+.pgm .ce.cur .pt.ghost{--w:8px;--h:36px;box-shadow:inset 0 0 0 1.5px var(--ink)}
+@media (max-width:359px){.pgm{grid-template-columns:29px repeat(3,minmax(0,1fr)) auto}.pgm .ce{gap:6px}.pgm .ce .v b{font-size:var(--t-l)}}
+.pgm-next{padding-bottom:16px}
+.pgm-next .tri{margin-bottom:12px}
+.pgm-next .setline{margin:0 0 14px}
+.pf .tgt .lbl{min-width:22px}
+.pf .tgt .dt{min-width:92px;text-align:center}
+.dup-pick{margin:12px 0}
 
 /* ── sheets ── */
 .sheet-wrap{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end}
@@ -999,6 +1045,23 @@ const TEMPLATES=[
   tp('ARMS','腕','violet',[['bb-curl',4,10],['narrow-bench',4,8],['incline-curl',3,12],['skull',3,12],['hammer-curl',3,12],['pushdown',3,15]]),
   tp('LEGS','脚','green',[['squat',4,6],['rdl',3,8],['leg-press',3,10],['leg-ext',3,12],['leg-curl',3,12],['calf',4,12]])]}
 ];
+/* ── the 8-week bench program ──
+   A plan laid over the rotation: the routines themselves are never written to. Where it stands is read from the log, by the tag each
+   program bench carries, so finishing, undoing, editing, deleting and restoring a session can never count one twice.
+   Each week: target RPE from and to, then three days of [weight for a 125 kg max, reps, sets]; the last day is a max test. */
+const DUP={ex:'bench',name:'HELMS DUP BENCH PRESS',ja:'Helms式DUPベンチプレス',ref:125,goal:130,rest:300,days:[0,2,4],
+  wk:[[5,7,[85,8,2],[92.5,6,2],[97.5,4,2]],[6,8,[85,8,3],[92.5,6,3],[97.5,4,3]],[6,8,[87.5,8,3],[95,6,3],[102.5,4,3]],[7,9,[92.5,7,3],[97.5,5,3],[105,3,3]],
+    [7,9,[95,7,3],[102.5,5,3],[107.5,3,3]],[8,10,[97.5,6,3],[105,4,3],[112.5,2,3]],[8,10,[100,6,3],[107.5,4,3],[112.5,2,3]],[6,8,[97.5,4,2],[102.5,3,2],null]],
+  warm:[[20,10],[60,5],[80,3],[100,2],[115,1]],tries:[122.5,125,127.5,130,132.5,135]};
+const DUP_N=DUP.wk.length*3;
+/* days are kept as local dates, 2027-01-03, so a clock change or another time zone never moves one */
+const dts=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).getTime();};
+const dayKey=k=>{if(typeof k!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(k))return false;const d=new Date(dts(k));return d.getMonth()+1===+k.slice(5,7)&&d.getDate()===+k.slice(8);};
+function dupOk(p){
+  const num=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;
+  return !!p&&typeof p==='object'&&typeof p.id==='string'&&!!p.id&&dayKey(p.start)&&Array.isArray(p.days)&&p.days.length===3&&new Set(p.days).size===3&&p.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&
+    num(p.base,20,500)&&num(p.goal,20,500)&&num(p.rest,0,600)&&(p.base0==null||num(p.base0,20,500))&&(p.paused==null||dayKey(p.paused))&&(p.move==null||(num(p.move.n,0,DUP_N-1)&&dayKey(p.move.d)));
+}
 /* ── state ── */
 const LS='plates-training-log.v1';
 const DEF={step:2.5,rest:120,bar:20,sound:1,fx:1,auto:1,rpe:1};
@@ -1012,6 +1075,7 @@ function norm(s){
   s.exerciseSettings=s.exerciseSettings||{};
   s.fav=s.fav||[];s.goals=Object.assign({week:4},s.goals);s.goals.lifts=s.goals.lifts||{};
   s.rests=s.rests||[];s.breaks=s.breaks||[];s.pause=s.pause||null;s.maxes=s.maxes||{};s.templates=s.templates||[];s.undo=s.undo||null;
+  s.dup=dupOk(s.dup)?s.dup:null;if(s.dup&&s.dup.base0==null)s.dup.base0=s.dup.base;
   foldEx(s,'half-dl','rack-pull');
   if(s.active)normActive(s.active);
   return s;
@@ -1053,7 +1117,7 @@ if(migrate()){S.metaAt=Date.now();persist();}
 
 /* ── cloud copy (kept beside the local one so a cleared browser does not lose the log) ── */
 const cloud={col:null,dirty:new Set(),busy:false,t:0};
-const META=['routines','custom','settings','exerciseSettings','nextId','active','deleted','metaAt','fav','goals','rests','breaks','pause','maxes','templates','backupAt','undo'];
+const META=['routines','custom','settings','exerciseSettings','nextId','active','deleted','metaAt','fav','goals','rests','breaks','pause','maxes','templates','backupAt','undo','dup'];
 const metaDoc=()=>{const o={lang:S.lang||null};META.forEach(k=>{o[k]=S[k]===undefined?null:S[k];});return clone(o);};
 function cloudQueue(k){if(!cloud.col)return;cloud.dirty.add(k);clearTimeout(cloud.t);cloud.t=setTimeout(cloudFlush,1200);}
 async function cloudFlush(){
@@ -1080,9 +1144,9 @@ async function initCloud(tries=0){
     snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==='meta')meta=clone(v);else if(d.id.indexOf('s_')===0)remote.set(d.id,clone(v));});
     cloud.col=c;let changed=false;
     if(meta&&Array.isArray(meta.routines)&&(!S.cloudSeen||(meta.metaAt||0)>(S.metaAt||0))){
-      const keep=S.active&&!meta.active?S.active:null;
+      const keep=S.active&&!meta.active?S.active:null,prog=keep&&dupBusy()?S.dup:null;
       META.forEach(k=>{if(k in meta)S[k]=meta[k];});
-      S.active=meta.active||keep;S.metaAt=meta.metaAt||0;S.lang=meta.lang||undefined;norm(S);
+      S.active=meta.active||keep;if(prog&&(!S.dup||S.dup.id!==prog.id))S.dup=prog;S.metaAt=meta.metaAt||0;S.lang=meta.lang||undefined;norm(S);
       if(keep){S.metaAt=Date.now();cloud.dirty.add('meta');}
       changed=true;
     }else if(!meta||(S.metaAt||0)>(meta.metaAt||0))cloud.dirty.add('meta');
@@ -1105,7 +1169,7 @@ const isBar=ex=>{const e=exInfo(ex);return !!e.bar||(!LIBMAP[ex]&&e.eq==='BARBEL
 const startW=ex=>isBW(ex)?0:(exInfo(ex).start||20);
 /* Missing overrides follow the common settings, including an explicit OFF (0) for rest. */
 const exSetting=(ex,k)=>Number.isFinite((S.exerciseSettings[ex]||{})[k])?S.exerciseSettings[ex][k]:S.settings[k];
-const restFor=ex=>({start:Date.now(),ex,signal:exSetting(ex,'rest')});
+const restFor=(ex,sig)=>({start:Date.now(),ex,signal:Number.isFinite(sig)?sig:exSetting(ex,'rest')});
 const nm=x=>(LIBMAP[x.ex]&&LIBMAP[x.ex].name)||(S.custom.find(c=>c.id===x.ex)||{}).name||x.name||'Exercise';
 const nj=x=>exInfo(x.ex).ja||'';
 const e1=(w,r)=>r<=0?0:(r===1?w:w*(1+r/30));
@@ -1138,8 +1202,11 @@ const wr=t=>`${t.w>0?`${fw(t.w)}<span class="lbl">KG</span><span class="x">×</s
 const open=t=>!t.done&&!t.skip;
 /* working sets count 1, 2, 3 and warm-ups W1, W2 */
 const setNo=(x,i)=>{if(x.max)return String(i+1);const wu=!!x.sets[i].wu;return (wu?'W':'')+x.sets.slice(0,i+1).filter(t=>!!t.wu===wu).length;};
-/* a max test is a few heavy singles, so the next normal session is built from the last normal one */
-function lastPerf(ex,before=Infinity,noMax){for(let i=S.sessions.length-1;i>=0;i--){const s=S.sessions[i];if(s.start>=before||(noMax&&s.kind==='max'))continue;const x=s.items.find(y=>y.ex===ex);if(x&&work(x).length)return {s,it:x};}return null;}
+/* a max test is a few heavy singles, so the next normal session is built from the last normal one. A program bench has its own weights:
+   it never stands in for the last normal one, and is itself compared with the same day of the week before (dup) */
+function lastPerf(ex,before=Infinity,noMax,dup){const ok=y=>y.ex===ex&&(dup?y.dup&&y.dup.id===dup.id&&y.dup.n%3===dup.n%3:!y.dup);
+  for(let i=S.sessions.length-1;i>=0;i--){const s=S.sessions[i];if(s.start>=before||(noMax&&s.kind==='max'))continue;const x=s.items.find(ok);if(x&&work(x).length)return {s,it:x};}return null;}
+const prevPerf=(x,before)=>x.dup&&!x.max?lastPerf(x.ex,before,true,x.dup):lastPerf(x.ex,before,!x.max);
 function bestBefore(ex,before=Infinity){const b={e:0,w:0,r:0,n:0,wr:0,te:0,tw:0};for(const s of S.sessions){if(s.start>=before)continue;const x=s.items.find(y=>y.ex===ex);if(!x)continue;const ws=work(x);if(x.sets.length&&!ws.length)continue;b.n++;for(const t of ws){const e=e1(t.w,t.r);if(e>b.e){b.e=e;b.te=s.start;}if(t.w>b.w||(t.w===b.w&&t.r>b.wr)){if(t.w>b.w)b.tw=s.start;b.w=t.w;b.wr=t.r;}b.r=Math.max(b.r,t.r);}}return b;}
 const maxOf=ex=>(S.maxes[ex]||[]).reduce((m,x)=>Math.max(m,x.w||0),0);
 const repMaxOf=ex=>(S.maxes[ex]||[]).reduce((m,x)=>x.w?m:Math.max(m,x.r||0),0);
@@ -1191,7 +1258,7 @@ function syncSessionMax(state,s){
   }
   return before!==JSON.stringify(state.maxes);
 }
-function touch(s){s.at=Date.now();if(syncSessionMax(S,s))cloudQueue('meta');persist();cloudQueue('s_'+s.id);}
+function touch(s){s.at=Date.now();s.items.forEach(x=>{if(x.dup)dupMark(x);});if(syncSessionMax(S,s))cloudQueue('meta');persist();cloudQueue('s_'+s.id);}
 function goalInfo(ex){
   const g=S.goals.lifts[ex];if(!g)return null;const b=bestBefore(ex),inf=exInfo(ex),r=g.type==='r';
   const cur=r?b.r:Math.max(b.e,maxOf(ex)),from=Math.min(g.from||0,g.target),span=g.target-from;
@@ -1208,7 +1275,7 @@ function suggest(x,reps,n){
   return all?{up:1,txt:String(reps+1),unit:'REPS',note:`Suggest +1 rep${by}`,ja:`全セット${reps}回を達成${bj}。次回は${reps+1}回をねらう`}:{up:0,txt:String(reps),unit:'REPS',note:'Hold',ja:`次回も${reps}回をねらう`};
 }
 function vsLast(x,before){
-  const ws=work(x),lp=ws.length?lastPerf(x.ex,before,!x.max):null;if(!lp)return null;const ps=work(lp.it),mx=(a,f)=>Math.max(...a.map(f)),E=t=>e1(t.w,t.r),te=mx(ws,E),pe=mx(ps,E),kg=te>0||pe>0;
+  const ws=work(x),lp=ws.length?prevPerf(x,before):null;if(!lp)return null;const ps=work(lp.it),mx=(a,f)=>Math.max(...a.map(f)),E=t=>e1(t.w,t.r),te=mx(ws,E),pe=mx(ps,E),kg=te>0||pe>0;
   return {d:round2(kg?te-pe:mx(ws,t=>t.r)-mx(ps,t=>t.r)),un:kg?'KG':'REPS'};
 }
 const useCount=()=>{const c={};S.sessions.forEach(s=>s.items.forEach(x=>{c[x.ex]=(c[x.ex]||0)+1;}));return c;};
@@ -1303,6 +1370,78 @@ function buildRoutineItem(plan){
 /* a routine item is a plan: exercise, sets and reps (and, for a main lift that alternates, the other plan) */
 const planItem=buildRoutineItem;
 function buildSession(r){return {id:uid(),rid:r.id,name:r.name,ja:r.ja||'',color:r.color,start:Date.now(),cur:0,rest:null,items:r.items.map(x=>{const o=planItem(x);if(x.alternate)o.alt=1;return o;})};}
+/* ── bench program: days, weights and where it stands ── */
+const dadd=(k,n)=>{const d=new Date(dts(k));d.setDate(d.getDate()+n);return dk(d.getTime());};
+const wdOf=k=>new Date(dts(k)).getDay();
+const dayOn=(list,k)=>{for(let i=0;i<7&&!list.includes(wdOf(k));i++)k=dadd(k,1);return k;};
+/* the training day that follows a session on `k`; one made up on another day is always given a day of rest first */
+const dayAfter=(list,k)=>dayOn(list,dadd(k,list.includes(wdOf(k))?1:2));
+/* every weight keeps its share of the max it was written for */
+const dupW=(v,base)=>Math.max(S.settings.bar||20,rdTo(round2(v*base/DUP.ref),2.5));
+function dupStep(n,base=DUP.ref){
+  const w=DUP.wk[Math.floor(n/3)],d=w[2+n%3],s={n,week:Math.floor(n/3)+1,day:n%3+1,lo:w[0],hi:w[1]};
+  return d?Object.assign(s,{w:dupW(d[0],base),r:d[1],sets:d[2]}):Object.assign(s,{max:1,w:dupTries(base)[0],r:1,sets:1});
+}
+/* light maxes round several rungs onto one weight: each weight is lifted once */
+const rungs=(list,base)=>{let p=0;return list.map(v=>dupW(v,base)).filter(w=>w>p&&(p=w));};
+const dupTries=base=>rungs(DUP.tries,base);
+function dupItem(p,n){
+  const s=dupStep(n,p.base),dup={id:p.id,n,rest:p.rest},name=exInfo(DUP.ex).name,set=(w,r,o)=>Object.assign({w,r,done:false,pw:w},o);
+  if(!s.max)return {ex:DUP.ex,name,reps:s.r,sug:null,sugOn:false,dup,sets:Array.from({length:s.sets},()=>set(s.w,s.r))};
+  const tries=dupTries(p.base),wu=[];let prev=0;DUP.warm.forEach(([v,r])=>{const w=dupW(v,p.base);if(w>prev&&w<tries[0]){wu.push(set(w,r,{wu:1}));prev=w;}});
+  return {ex:DUP.ex,name,reps:1,max:1,dup:Object.assign(dup,{est:p.base0,goal:p.goal,tries}),sets:[...wu,set(tries[0],1,{at:1})]};
+}
+const dupLogged=x=>x.sets.some(t=>!t.wu)||(x.miss||[]).length>0;
+/* all of it was lifted; a max test is over after any attempt, made or missed */
+const dupFull=x=>{const s=dupStep(x.dup.n);return s.max?dupLogged(x):x.sets.filter(t=>!t.wu).length>=s.sets;};
+/* after any change to the log: all of it lifted is done, less is not. What the lifter said about a short day ("Count as done", "Repeat
+   this day") holds for as long as the same number of sets (man) is there; a new effort, weight or note never takes it back */
+const dupSets=x=>x.sets.filter(t=>!t.wu).length+(x.miss||[]).length;
+const dupMark=x=>{const d=x.dup;if(d.man===dupSets(x))return;d.ok=dupFull(x)?1:0;delete d.man;};
+/* a workout under way that holds a bench of this program: until it is finished the program can be neither ended nor changed */
+const dupBusy=()=>!!(S.dup&&S.active&&S.active.items.some(x=>x.dup&&x.dup.id===S.dup.id));
+/* the program as it stands today. A day that has passed is never used up: the same session waits until it is done */
+function dupNow(){
+  const p=S.dup;if(!p)return null;const log=new Map(),today=dk(Date.now());let last='',n=0;
+  for(const s of S.sessions)for(const x of s.items){const d=x.dup;if(!d||d.id!==p.id||!dupLogged(x))continue;const k=dk(s.start);if(k>last)last=k;if(d.ok)log.set(d.n,s);}
+  while(log.has(n))n++;
+  if(n>=DUP_N)return {p,log,last,n:DUP_N,today,over:true,live:false,now:false};
+  const due=p.move&&p.move.n===n&&p.move.d>last?p.move.d:last?dayAfter(p.days,last):dayOn(p.days,p.start),now=!p.paused&&due<=today;
+  return {p,log,last,n,today,due,st:dupStep(n,p.base),now,live:!p.paused&&(now||!!last)};
+}
+/* the days still ahead, from the next one on */
+function dupAhead(q){const o=[];if(!q||q.over||q.p.paused)return o;for(let n=q.n,k=q.due<q.today?q.today:q.due;n<DUP_N;n++){o.push(k);k=dayAfter(q.p.days,k);}return o;}
+/* the routine as it will be trained today. On a program day the program's bench leads and takes the place of the routine's own;
+   on the days between, the routine's bench is left out. Either can be turned round for the day */
+function todayOf(r){
+  const q=dupNow(),own=r?r.items:[],t={q,mode:'',modes:[],dup:null,items:own};
+  if(q&&q.live){
+    const pk=q.p.pick,m=pk&&pk.k===q.today?pk.m:'',has=own.some(x=>x.ex===DUP.ex),rest=own.filter(x=>x.ex!==DUP.ex);
+    if(q.now){
+      t.modes=!own.length?[]:q.st.max?['solo','off']:rest.length?['both','solo','off']:['both','off'];t.mode=!own.length?'solo':t.modes.includes(m)?m:t.modes[0];
+      if(t.mode!=='off'){t.dup=dupItem(q.p,q.n);t.items=t.mode==='solo'?[]:rest;if(has&&t.mode==='both')t.dup.dup.rep=1;}
+    }else if(has){t.modes=['skip','with'];t.mode=m==='with'?m:'skip';if(t.mode==='skip')t.items=rest;}
+  }
+  t.all=t.dup?[t.dup,...t.items]:t.items;return t;
+}
+/* bench on its own: like a custom day, it leaves the rotation where it is */
+const dupDay=max=>max?{id:'max',kind:'max',name:'MAX TEST',ja:'MAX測定（ベンチプレス）',color:'orange'}:{id:'dup',kind:'dup',name:'BENCH PRESS',ja:'ベンチプレス',color:'red'};
+function dupSession(q){const d=dupDay(q.st.max);return {id:uid(),rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color,start:Date.now(),cur:0,rest:null,items:[dupItem(q.p,q.n)]};}
+function buildToday(r){
+  const t=todayOf(r);if(!t.all.length)return null;if(t.mode==='solo')return dupSession(t.q);
+  const a=buildSession(Object.assign({},r,{items:t.items}));if(t.dup)a.items.unshift(t.dup);return a;
+}
+/* how many half steps a set's RPE was above (+) or below (−) the target */
+const dupOff=(x,t)=>{const {lo,hi}=dupStep(x.dup.n);return t.rpe?Math.round((t.rpe>hi?t.rpe-hi:t.rpe<lo?t.rpe-lo:0)*2):0;};
+/* what the last set says about the next one: each half step of RPE outside the target is worth 2 %, rounded to 2.5 kg first, so a light
+   bar is never pushed further than it should be. Only ever offered, and only for the next working set */
+function dupAdvice(x,i){
+  const t=x.sets[i];if(!x.dup||x.max||!t||t.wu||!open(t))return null;const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(!pd||!pd.rpe||!(pd.w>0))return null;
+  const {lo,hi}=dupStep(x.dup.n),k=dupOff(x,pd),to=Math.max(S.settings.bar||20,rdTo(round2(pd.w-k*rdTo(round2(pd.w*.02),2.5)),2.5));
+  return !k||to===pd.w||to===t.pw?null:{to,d:round2(to-pd.w),rpe:pd.rpe,lo,hi,from:pd.w};
+}
+/* the next attempt of a max test: the same weight after a miss, else the next rung, else one step up */
+const nextTry=(x,lt)=>lt.miss?lt.w:((x.dup&&x.dup.tries)||[]).find(w=>w>lt.w)||round2(lt.w+exSetting(x.ex,'step'));
 /* the main lift that alternates (floor pull / half): either plan can be chosen for today */
 function altPair(rid,ex){const r=S.routines.find(q=>q.id===rid);if(!r)return null;const i=r.items.findIndex(y=>y.alternate&&(y.ex===ex||y.alternate.ex===ex));if(i<0)return null;const m=r.items[i];return {r,i,main:m,other:m.ex===ex?m.alternate:Object.assign({},m,{alternate:undefined}),cur:ex};}
 const altSeg=(cur,a,b,act,extra='')=>`<div class="seg txt alt-seg" role="group">${[a,b].map(p=>{const e=exInfo(p.ex);return `<button data-a="${act}" data-ex="${esc(p.ex)}"${extra} aria-pressed="${p.ex===cur}"${j(`今日は「${e.ja||e.name}」にする（${p.sets}セット × ${p.reps}回）`)}>${esc(e.name)}</button>`;}).join('')}</div>`;
@@ -1520,9 +1659,51 @@ function dash(){
   return `<div class="dash"><div${j(`週の目標（${g}回）を連続で達成した週の数：${st}週`)}><span class="lbl">Streak</span><span class="v">${st}<span class="lbl">WK</span></span></div><div${j(`これまでに挙げた総量（重量×回数の合計）：${fmtKg(kg)}kg`)}><span class="lbl">Lifetime</span><span class="v">${odo(kg,7,U.boot&&kg?'-------':null)}<span class="lbl">KG</span></span></div></div>
   <div class="rank" style="--pc:${rk.color};--c:${rk.color};--p:${Math.round(rk.p*100)}%"${j(`ランク${rk.i+1}「${rk.name}」　総量 ${f1(rk.t)}トン${rk.next?`　次の「${rk.next[1]}」は${rk.next[0]}トンから`:'　最高ランク'}`)}><i class="rk"></i><span class="rank-main"><span class="lbl">Rank ${rk.i+1}</span><b>${rk.name}</b></span><span class="lbl"><b>${f1(rk.t)}</b>${rk.next?` / ${rk.next[0]}`:''} T</span><span class="meter"><i></i></span></div>`;
 }
+/* ── the bench program on screen ── */
+const dupName=s=>`Week ${s.week} · Day ${s.day}`,dupJa=s=>`${s.week}週目 ${s.day}日目`;
+const dupWhen=q=>q.due===q.today?'Today':q.due<q.today?`Due ${fmtDate(dts(q.due))}`:dateLong(dts(q.due));
+const dupWhenJa=q=>q.due===q.today?'予定は今日':q.due<q.today?`予定日 ${jaDate(dts(q.due))} を過ぎています（やるまで先へは進みません）`:`次は ${jaDate(dts(q.due))}`;
+/* the heaviest attempt that went up in a max test, or 0 */
+const dupBest=x=>Math.max(0,...x.sets.filter(t=>t.at&&t.r>=1).map(t=>t.w));
+const dupPart=(s,n)=>s&&s.items.find(x=>x.dup&&(n==null||x.dup.n===n));
+/* one line for the whole program: how far it has come and what is next */
+function dupRow(){
+  const q=dupNow();if(!q)return '';const c=q.log.size,s=q.st;
+  return `<button class="goal pg" data-a="dup" style="--c:var(--ink);--p:${Math.round(c/DUP_N*100)}%"${j(`${DUP.ja}　${DUP_N}回中 ${c}回完了　${q.over?'終了':q.p.paused?'一時停止中':`${dupJa(s)}　${dupWhenJa(q)}`}（タップで予定と設定）`)}><span class="nm">Helms DUP Bench Press<span class="lbl">${q.over?'Complete':q.p.paused?'Paused':`${dupName(s)}&nbsp;&nbsp;&nbsp;<b>${dupWhen(q)}</b>`}</span></span><span class="v">${c}<em>/</em>${DUP_N}</span><span class="meter"><i></i></span></button>`;
+}
+/* the program's bench at the head of today's list */
+function dupLi(q,x){
+  const s=q.st,t=x.sets.find(t=>!t.wu),late=q.due<q.today;
+  return `<li style="--i:0"${j(`ベンチプレス　${DUP.ja} ${dupJa(s)}　${s.max?`MAX測定：ウォームアップ${x.sets.length-1}セットのあと ${fw(t.w)}kg から（目標 ${fw(x.dup.goal)}kg）`:`${fw(t.w)}kg　${s.sets}セット × ${s.r}回　目標RPE ${s.lo}〜${s.hi}`}${late?`　${dupWhenJa(q)}`:''}`)}><button class="nm dp" data-a="dup"><span>${esc(x.name)}</span><span class="lbl"><span>${dupName(s)}</span>${late?`<span class="hot">${dupWhen(q)}</span>`:s.max?`<span>Goal ${fw(x.dup.goal)}</span>`:`<span>RPE ${s.lo}–${s.hi}</span>`}</span></button><span class="w num">${fw(t.w)}<span class="lbl">KG</span></span><span class="sr num">${s.sets}<em>×</em>${s.r}</span></li>`;
+}
+const DUP_MODE={both:['Both','プログラムのベンチを先頭に入れて、今日のメニューも行う（メニューのベンチプレスとは入れ替え）'],solo:['Bench','プログラムのベンチだけを行う（ローテーションは進みません）'],off:['Routine','今日はいつものメニューだけにする（プログラムのベンチは次に持ち越し）'],skip:['No bench','メニューのベンチプレスを今日は外す（プログラムと重ねない）'],with:['With bench','メニューのベンチプレスも今日は行う']};
+const dupSeg=t=>t.modes.length?`<div class="seg txt alt-seg dup-seg" role="group" aria-label="Today">${t.modes.map(m=>{const [l,ja]=m==='solo'&&t.q.st.max?['Max test','MAX測定だけを行う（ローテーションは進みません）']:DUP_MODE[m];return `<button data-a="dup-mode" data-m="${m}" aria-pressed="${t.mode===m}"${j(ja)}>${l}</button>`;}).join('')}</div>`:'';
+/* eight weeks by three days: done, next and still to come */
+function dupTable(base,q){
+  const cell=n=>{const s=dupStep(n,base),d=q&&q.log.get(n),x=dupPart(d,n),cur=q&&!q.over&&n===q.n,best=x&&s.max?dupBest(x):0;
+    const top=!s.max?fw(s.w):d?best?fw(best):'—':'MAX',sub=!s.max?`${s.sets}×${s.r}`:d?'MAX':'1RM',ja=`${dupJa(s)}　${s.max?`MAX測定（${fw(s.w)}kg から）`:`${fw(s.w)}kg × ${s.r}回 × ${s.sets}セット　目標RPE ${s.lo}〜${s.hi}`}${d?`　完了（${jaDate(d.start)}）：${jaSets(x.sets.filter(t=>!t.wu))||'成功なし'}`:cur?'　次回':''}`;
+    const inner=`<i class="pt${d?'':' ghost'}"></i><span class="v num"><b>${top}</b><small>${sub}</small></span>`;
+    return d?`<button class="ce done" data-a="sess" data-id="${esc(d.id)}" data-n="${n}"${j(ja)}>${inner}</button>`:`<div class="ce${cur?' cur':''}" data-n="${n}"${j(ja)}>${inner}</div>`;};
+  return `<div class="pgm"><span class="lbl"${j('週')}>Wk</span>${[1,2,3].map(d=>`<span class="lbl"${j(`その週の${d}日目`)}>Day ${d}</span>`).join('')}<span class="lbl"${j('目標RPE（きつさ）')}>RPE</span>${DUP.wk.map((w,i)=>`<b class="wk num">${i+1}</b>${[0,1,2].map(d=>cell(i*3+d)).join('')}<span class="rp num">${w[0]}–${w[1]}</span>`).join('')}</div>`;
+}
+/* the end of the program: where it began, what was really lifted, and what it was for, each kept apart */
+function dupResult(x){
+  /* how many of the days are really in the log, while this program is the one running */
+  const q=dupNow(),c=q&&q.p.id===x.dup.id?q.log.size:null,best=dupBest(x),{est,goal}=x.dup,d=round2(best-est),hit=best>=goal,kg='<span class="lbl">KG</span>';
+  return `<div class="tri dup-res"><div${j(`開始時の推定MAX：${fw(est)}kg`)}><b>${fw(est)}${kg}</b><span class="lbl">Start est.</span></div><div${j(best?`実測MAX：${fw(best)}kg`:'実測MAX：成功した試技なし')}><b${hit?' class="up"':''}>${best?fw(best)+kg:'—'}</b><span class="lbl">Tested</span></div><div${j(`目標：${fw(goal)}kg`)}><b>${fw(goal)}${kg}</b><span class="lbl">Goal</span></div></div>
+  <div class="kv"${j((best?`開始時の推定から ${sgn(d)}${fw(Math.abs(d))}kg　${hit?'目標達成！':`目標まであと ${fw(round2(goal-best))}kg`}`:'成功した試技がないため、実測値はありません')+(c==null?'':`　${DUP_N}回中 ${c}回完了`))}><span class="nm">${best?`vs start estimate${hit?'':`<span class="lbl">${fw(round2(goal-best))} KG to goal</span>`}`:'No made attempt'}</span><span class="v"><b${best&&d>0?' class="up"':''}>${best?`${d?sgn(d)+fw(Math.abs(d)):'±0'}${kg}`:'—'}</b>${c==null?'':`<span class="lbl">${c} / ${DUP_N} days</span>`}</span></div>`;
+}
+/* the program's part of a finished session. One cut short is not counted unless the lifter says so */
+function dupSess(s){
+  const x=dupPart(s);if(!x||!dupLogged(x))return '';
+  const q=dupNow(),mine=q&&q.p.id===x.dup.id,st=dupStep(x.dup.n),ws=x.sets.filter(t=>!t.wu).length,part=st.max?!ws:ws<st.sets;
+  const pick=part&&mine?`<div class="seg txt dup-pick" role="group">${[[0,'Repeat this day','この日をもう一度やる（先へ進まない）'],[1,'Count as done','これで完了にして次へ進む']].map(([v,l,ja])=>`<button data-a="dup-count" data-id="${esc(s.id)}" data-v="${v}" aria-pressed="${!!x.dup.ok===!!v}"${j(ja)}>${l}</button>`).join('')}</div>`:'';
+  if(st.max)return dupResult(x)+pick;
+  return `<div class="kv"${j(`${DUP.ja}　${dupJa(st)}　${part?`${st.sets}セット中 ${ws}セット`:'完了'}${mine&&!q.over&&!q.p.paused?`　${dupWhenJa(q)}`:''}`)}><span class="nm">${dupName(st)}<span class="lbl">${part?`${ws} of ${st.sets} sets`:'Helms DUP'}</span></span>${mine?`<span class="v"><b>${q.log.size}<span class="x">/</span>${DUP_N}</b><span class="lbl">${q.over?'Complete':q.p.paused?'Paused':`Next ${dupWhen(q)}`}</span></span>`:''}</div>${pick}`;
+}
 const VIEWS={
 home(){
-  const a=S.active,n=S.routines.length;
+  const a=S.active,n=S.routines.length,td=todayOf(curRoutine()),solo=td.mode==='solo',ahead=dupAhead(td.q);
   let h=`<header class="top"><span class="brand">${LOGO}PLATES</span><span class="top-r">${a?'':`<button class="icon-btn" data-a="other" aria-label="Other session"${j('ほかのトレーニング（カスタムデイ・MAXチャレンジ）')}>${ic('more',22,1.6)}</button>`}<button class="icon-btn" data-a="settings" aria-label="Settings"${j('設定')}>${ic('sliders')}</button></span></header>`;
   if(S.pause)h+=`<div class="ban"${j(`休止中（${jaDate(S.pause.from)}から）。休止中は連続記録が途切れません`)}><span><b>ON BREAK</b>&nbsp;&nbsp;<span class="lbl">since ${fmtDate(S.pause.from)}</span></span><button class="btn line xs" data-a="break"${j('休止を終えて再開する')}>Resume</button></div>`;
   const boot=U.boot?' boot':'';
@@ -1532,24 +1713,25 @@ home(){
       <dl class="spec lbl"><dt class="dy"${j(jaDate(Date.now()))}>${dateLong(Date.now())}</dt><dt${j('経過時間')}>Time</dt><dd id="hero-clock">${fmtClock((Date.now()-a.start)/1000)}</dd><dt${j('完了したセット数')}>Sets</dt><dd>${dn} / ${tot}</dd></dl>
       <h1 class="hero-name fit"${j((a.ja||a.name)+'（トレーニング中）')}>${lines(a.name)}</h1></section>
       <ul class="tl${boot}" style="--day:${col(a.color)}">${a.items.map((x,i)=>{const d=x.sets.filter(t=>t.done).length,n=x.sets.length;return `<li style="--i:${i}"${j(`${nj(x)||nm(x)}　${n}セット中 ${d}セット完了`)}><span class="nm">${esc(nm(x))}</span><span class="w num"></span><span class="sr num${d>=n&&n?' full':''}">${d}<em>/</em>${n}</span></li>`;}).join('')}</ul>`;
-  }else if(!n){
+  }else if(!n&&!solo){
     h+=`<div class="blank"><b${j('メニューがありません')}>No routines yet</b><button class="btn ink" data-a="add-routine"${j('メニューを作る')}>New routine</button><button class="btn line" data-a="tpl"${j('テンプレートから選ぶ')}>Templates</button></div>`;
   }else{
-    const r=curRoutine(),idx=S.routines.indexOf(r),sets=totalSets(r);
-    const last=[...S.sessions].reverse().find(s=>s.rid===r.id),flip=U.flip?' flip':'';
+    const r=solo?dupDay(td.q.st.max):curRoutine(),idx=S.routines.indexOf(curRoutine()),sets=totalSets({items:td.all});
+    const last=[...S.sessions].reverse().find(s=>solo?dupPart(s):s.rid===r.id),flip=U.flip?' flip':'';
     const rot=(idx-(n-1)/2)*(n<=5?30:18),from=U.rot==null?rot:U.rot;U.rot=rot;
-    h+=`<section class="hero${flip}${boot}" style="--day:${col(r.color)}">${plateArt(`${r.name.toUpperCase()}${SP}${sets} SETS${SP}${r.items.length} EXERCISES${SP}${last?`LAST ${fmtDate(last.start)}${SP}`:''}`,rot,from)}
+    h+=`<section class="hero${flip}${boot}" style="--day:${col(r.color)}">${plateArt(`${r.name.toUpperCase()}${SP}${sets} SETS${SP}${solo?`WEEK ${td.q.st.week}${SP}DAY ${td.q.st.day}`:`${td.all.length} EXERCISES`}${SP}${last?`LAST ${fmtDate(last.start)}${SP}`:''}`,rot,from)}
       <dl class="spec lbl"><dt class="dy"${j(jaDate(Date.now()))}>${dateLong(Date.now())}</dt><dt${j('このメニューを前回やった日')}>Last</dt><dd${j(last?`${jaDate(last.start)}・${jaAgo(last.start)}`:'まだ記録なし')}>${last?ago(last.start):'—'}</dd></dl>
       <h1 class="hero-name fit"${j(r.ja||r.name)}>${lines(r.name)}</h1></section>
     ${n>1?`<div class="rot" role="group" aria-label="Choose routine">${S.routines.map(x=>`<button data-a="pick" data-id="${x.id}" aria-pressed="${x.id===r.id}" style="--c:${col(x.color)}"${j(x.ja||x.name)}><i class="pt"></i><span class="n">${lines(x.name)}</span></button>`).join('')}</div>`:''}
-    ${r.items.length?`<ul class="tl${flip}${boot}" style="--day:${col(r.color)}">${r.items.map((x,i)=>{const e=exInfo(x.ex),o=planItem(x),w=o.sets[0]?o.sets[0].w:0,m=x.alternate?Object.assign({},x,{alternate:undefined}):null;
-      return `<li style="--i:${i}"${j(`${e.ja||e.name}　${w>0?fw(w)+'kg':'自重'}　${x.sets}セット × ${x.reps}回${o.sug?`　+${o.sug}kg を提案できます（開始後にAPPLYで反映）`:''}`)}>${m?altSeg(x.ex,m,x.alternate,'alt-plan',` data-rid="${r.id}"`):`<span class="nm">${esc(e.name)}</span>`}<span class="w num">${o.sug?ic('arrow',14,2.4):''}${w>0?fw(w):'BW'}${w>0?'<span class="lbl">KG</span>':''}</span><span class="sr num">${x.sets}<em>×</em>${x.reps}</span></li>`;}).join('')}</ul>`:`<p class="hero-empty"${j('種目がまだありません')}>No exercises yet</p>`}`;
+    ${dupSeg(td)}${td.all.length?`<ul class="tl${flip}${boot}" style="--day:${col(r.color)}">${td.all.map((x,i)=>{if(x===td.dup)return dupLi(td.q,x);const e=exInfo(x.ex),o=planItem(x),w=o.sets[0]?o.sets[0].w:0,m=x.alternate?Object.assign({},x,{alternate:undefined}):null;
+      return `<li style="--i:${i}"${j(`${e.ja||e.name}　${w>0?fw(w)+'kg':'自重'}　${x.sets}セット × ${x.reps}回${o.sug?`　+${o.sug}kg を提案できます（開始後にAPPLYで反映）`:''}`)}>${m?altSeg(x.ex,m,x.alternate,'alt-plan',` data-rid="${r.id}"`):`<span class="nm">${esc(e.name)}</span>`}<span class="w num">${o.sug?ic('arrow',14,2.4):''}${w>0?fw(w):'BW'}${w>0?'<span class="lbl">KG</span>':''}</span><span class="sr num">${x.sets}<em>×</em>${x.reps}</span></li>`;}).join('')}</ul>`:td.mode==='skip'?`<p class="hero-empty"${j(`このメニューはベンチプレスだけです。プログラムの${dupWhenJa(td.q)}`)}>Bench is next on ${dateLong(dts(td.q.due))}</p>`:`<p class="hero-empty"${j('種目がまだありません')}>No exercises yet</p>`}`;
   }
   const t0=new Date(sod(Date.now())),dow=(t0.getDay()+6)%7,ws=wk0(Date.now()),cnt=wkCount(ws),g=S.goals.week,today=dk(Date.now());let cells='',trained=false;
-  for(let i=0;i<7;i++){const d=new Date(t0);d.setDate(d.getDate()-dow+i);const ss=S.sessions.filter(s=>sod(s.start)===d.getTime()),off=!ss.length&&S.rests.includes(dk(d.getTime()));if(i===dow&&ss.length)trained=true;
-    cells+=`<div class="d${i===dow?' today':''}${ss.length?' on':''}"${j(`${jaDate(d.getTime())}${ss.length?'　'+ss.map(s=>s.ja||s.name).join('・'):off?'　休みの日':''}`)}><span class="lbl">${'MTWTFSS'[i]}</span><span class="slot"><i class="pt${ss.length?'':off?' off':' ghost'}"${ss.length?` style="--c:${col(ss[0].color)}"`:''}></i></span><span class="num">${d.getDate()}</span></div>`;}
+  for(let i=0;i<7;i++){const d=new Date(t0);d.setDate(d.getDate()-dow+i);const ss=S.sessions.filter(s=>sod(s.start)===d.getTime()),off=!ss.length&&S.rests.includes(dk(d.getTime())),bn=!ss.length&&!off&&ahead.includes(dk(d.getTime()));if(i===dow&&ss.length)trained=true;
+    cells+=`<div class="d${i===dow?' today':''}${ss.length?' on':''}"${j(`${jaDate(d.getTime())}${ss.length?'　'+ss.map(s=>s.ja||s.name).join('・'):off?'　休みの日':bn?'　ベンチプレスの予定（プログラム）':''}`)}><span class="lbl">${'MTWTFSS'[i]}</span><span class="slot"><i class="pt${ss.length?'':off?' off':' ghost'}${bn?' bn':''}"${ss.length?` style="--c:${col(ss[0].color)}"`:bn?' style="--c:var(--red)"':''}></i></span><span class="num">${d.getDate()}</span></div>`;}
   h+=`<div class="sec"><span class="lbl"${j('今週')}>This week</span><span class="lbl"${j(`今週 ${cnt}回／目標 ${g}回${cnt>=g?'　達成！':''}`)}><b>${cnt}</b> / ${g} sessions</span></div><div class="week">${cells}</div>
   <div class="wk-tools">${trained||a?'<span></span>':`<button class="chip" data-a="rest-day" data-k="${today}" aria-pressed="${S.rests.includes(today)}"${j('今日を「休みの日」として記録する（もう一度押すと取り消し）')}>Rest day</button>`}<button class="lbl" data-a="goto-goals"${j('週の目標や種目ごとの目標を決める')}>Goal <b>${g}</b> / week&nbsp;&nbsp;›</button></div>`;
+  if(td.q&&!td.q.over)h+=dupRow();
   h+=dash();
   const gl=Object.keys(S.goals.lifts);
   if(gl.length)h+=`<div class="sec"><span class="lbl"${j('種目ごとの目標と達成状況')}>Goals</span><span class="lbl"><b>${gl.length}</b></span></div>${gl.slice(0,3).map(goalRow).join('')}`;
@@ -1628,6 +1810,7 @@ menus(){
   return `${pageTop('Program','メニュー',S.routines.length?rack(S.routines.map(r=>({h:.45+.55*totalSets(r)/ms,c:col(r.color),w:26,ja:`${r.ja||r.name}　${totalSets(r)}セット`})),U.turn?'grow':'','--rh:84px;--g:4px'):'')}
   <div class="sec" style="margin-top:12px"><span class="lbl"${j('上から順にまわります')}>Rotation&nbsp;&nbsp;<b>${S.routines.length}</b></span>${S.routines.length>1?`<button class="lbl${U.ord?' hot':''}" data-a="ord"${j(U.ord?'並べ替えを終える':'矢印でローテーションの順番を入れ替える')}>${U.ord?'Done':'Reorder'}</button>`:''}</div>
   <div data-sort="routines">${S.routines.map((r,i)=>U.ord?`<div class="mrow" data-row style="--c:${col(r.color)}"><span class="grip" data-drag>${ic('grip')}</span><div class="mrow-main"${j(r.ja||r.name)}><i class="pt"></i><span class="row-main"><b>${esc(r.name)}</b><span class="lbl">${r.items.length} EX&nbsp;&nbsp;&nbsp;${totalSets(r)} SETS</span></span></div>${mvBtns('routines',i,S.routines.length)}</div>`:`<div class="mrow" data-row style="--c:${col(r.color)}"><span class="grip" data-drag>${ic('grip')}</span><button class="mrow-main" data-a="edit-routine" data-id="${r.id}"${j(`${r.ja||r.name}　${r.items.length}種目 ${totalSets(r)}セット（タップで編集）`)}><i class="pt"></i><span class="row-main"><b>${esc(r.name)}${r.id===S.nextId?`<span class="lbl"${j('次にやるメニュー')}>Next</span>`:''}</b><span class="lbl">${r.items.length} EX&nbsp;&nbsp;&nbsp;${totalSets(r)} SETS</span></span>${ic('right',18)}</button></div>`).join('')}</div>
+  ${S.dup?`<div class="sec"><span class="lbl"${j('いまのローテーションに重ねて行うプログラム')}>On top of the rotation</span></div>${dupRow()}`:''}
   <div class="gap2"></div><div class="split"><button class="btn line" data-a="add-routine"${j('メニューを追加')}>${ic('plus',18)}New routine</button><button class="btn line" data-a="tpl"${j('テンプレート（分割法のひな形）から作る・いまの構成を保存する')}>Templates</button></div>
   <div class="gap"></div><button class="btn line block" data-a="lib" data-kind="browse"${j(`種目ライブラリ（${LIB.length+S.custom.length}種目）を見る・お気に入りやオリジナル種目を管理する`)}>Exercise library<span class="num" style="font-size:16px;opacity:.6">${LIB.length+S.custom.length}</span></button>`;
 }
@@ -1672,10 +1855,10 @@ const readR=(r,p='')=>`<span class="big" id="${p}num-r">${digits(r)}</span><span
 const knob=(f,d,label)=>`<button class="stepper" data-a="step" data-f="${f}" data-d="${d}" aria-label="${label}"><span class="rd" style="transform:rotate(${U.knob[f+d]||0}deg)"></span>${ic(d>0?'plus':'minus',24,2)}</button>`;
 const cell=t=>`${t.w>0?fw(t.w):'BW'}<em>×</em>${t.r}`;
 const RPE_LEVELS=[8,8.5,9,9.5,10];
-const RPEJA={6:'まだ4回以上できた',7:'あと3回できた',8:'あと2回できた',8.5:'あと1〜2回できた',9:'あと1回できた',9.5:'あと1回できるかどうか',10:'限界（もう1回もできない）'};
+const RPEJA={5:'まだ5回以上できた',5.5:'あと4〜5回できた',6:'まだ4回以上できた',6.5:'あと3〜4回できた',7:'あと3回できた',7.5:'あと2〜3回できた',8:'あと2回できた',8.5:'あと1〜2回できた',9:'あと1回できた',9.5:'あと1回できるかどうか',10:'限界（もう1回もできない）'};
 /* the same set last time: work against work, warm-up against warm-up, counted from the first */
 function lastSet(x,i,before){
-  if(x.max)return null;const lp=lastPerf(x.ex,before,true);if(!lp)return null;const wu=!!x.sets[i].wu,n=x.sets.slice(0,i).filter(t=>!!t.wu===wu).length;
+  if(x.max)return null;const lp=prevPerf(x,before);if(!lp)return null;const wu=!!x.sets[i].wu,n=x.sets.slice(0,i).filter(t=>!!t.wu===wu).length;
   return lp.it.sets.filter(t=>!!t.wu===wu)[n]||null;
 }
 function lastLine(x,i,before){
@@ -1686,12 +1869,24 @@ const setLab=(x,i)=>{const t=x.sets[i];if(!x.max)return setNo(x,i);const n=x.set
 const setName=(x,i)=>{const t=x.sets[i],n=setLab(x,i).replace(/\D/g,'');return t.at?`Attempt ${n}`:t.wu?`Warm-up ${n}`:`Set ${n}`;};
 const setJa=(x,i)=>{const t=x.sets[i],n=setLab(x,i).replace(/\D/g,'');return t.at?`試技${n}回目`:t.wu?`ウォームアップ${n}`:`${n}セット目`;};
 /* effort is an input of the set itself, like its weight and reps: chosen on that set, logged by its own button */
+const RPE_WIDE=Array.from({length:11},(_,i)=>5+i/2),rpeSet=x=>x.dup&&!x.max?RPE_WIDE:RPE_LEVELS;
 function rpeRow(x,i){
   const t=x.sets[i];if(!S.settings.rpe||!t||t.wu)return '';const n=setName(x,i);
+  if(x.dup&&!x.max){
+    const {lo,hi}=dupStep(x.dup.n),k=`${S.active.id}:${S.active.cur}:${i}`,at=v=>(v-5)*2,sel=t.rpe||0,from=U.trk&&U.trk.k===k?U.trk.i:sel&&(sel<lo||sel>hi)?Math.max(0,Math.min(6,at(sel)-2)):at(lo);
+    return `<div class="rpe wide" role="group" aria-label="${n} RPE"><span class="lbl"${j(`${setJa(x,i)}のRPE＝きつさの自己評価（任意）。色の線が今日の目標 ${lo}〜${hi}。横にすべらせると5〜10まで選べます`)}>RPE</span><div class="trk" data-k="${k}" data-i="${from}"><div class="in" style="--a:${at(lo)};--n:${at(hi)-at(lo)}">${RPE_WIDE.map(v=>`<button class="${v<lo||v>hi?'o':''}${U.rpe&&t.rpe===v?' new':''}" data-a="rpe" data-v="${v}" aria-pressed="${t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}><b>${v}</b></button>`).join('')}</div></div></div>`;
+  }
   return `<div class="rpe" role="group" aria-label="${n} RPE"><span class="lbl"${j(`${setJa(x,i)}のRPE＝きつさの自己評価（任意）。10が限界、8は「あと2回できた」`)}>RPE</span>${RPE_LEVELS.map(v=>`<button${U.rpe&&t.rpe===v?' class="new"':''} data-a="rpe" data-v="${v}" aria-pressed="${t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}><b>${v}</b></button>`).join('')}</div>`;
 }
+/* the scale is drawn again after every tap, so it is put back where the thumb left it */
+function rpeSeat(){const e=$('#workout .trk');if(e)e.scrollLeft=+e.dataset.i*e.querySelector('button').getBoundingClientRect().width;}
+function adjRow(x,i){
+  const v=dupAdvice(x,i);if(!v)return '';const t=x.sets[i],on=t.w===v.to;
+  return `<button class="hint adj ${v.d>0?'up':'dn'}${on?' on':''}" data-a="adj"${j(on?`このセットを ${fw(v.to)}kg にしました（タップで元の ${fw(t.pw)}kg にもどす）`:`前のセットは ${fw(v.from)}kg でRPE ${v.rpe}（目標 ${v.lo}〜${v.hi}）。このセットだけ ${fw(v.to)}kg をすすめます（タップで反映）`)}>${ic('arrow',16,2.2)}<span class="num">${fw(v.to)} KG</span><span class="lbl">${on?'Applied':`RPE ${v.rpe} · ${sgn(v.d)}${fw(Math.abs(v.d))}`}</span><span class="hb">${on?'Undo':'Apply'}</span></button>`;
+}
 function matchRow(x,i){
-  const t=x.sets[i],pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(x.max||t.wu||!pd||pd.w===t.w||t.w!==t.pw)return '';
+  const adj=adjRow(x,i);if(adj)return adj;
+  const t=x.sets[i],pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(x.max||t.wu||!pd||pd.w===t.w||t.w!==t.pw||(x.dup&&dupOff(x,pd)))return '';
   return `<button class="match" data-a="match"${j(`残りのセットを、前のセットと同じ ${pd.w>0?fw(pd.w)+'kg':'自重'} にする`)}>${ic('swap',16)}<span>Same as last set</span><b class="num">${pd.w>0?fw(pd.w):'BW'}</b><span class="lbl">${pd.w>0?'KG':''}</span></button>`;
 }
 const dials=(x,i,p,before)=>{const t=x.sets[i];return `<div class="dial w">${knob('w',-1,'Less weight')}<button class="read" id="${p}read-w" data-a="pad" data-f="w" aria-label="Enter weight"${j('重量（タップで数字入力）')}><span class="n">${readW(t.w,p)}</span>${p?'':`<span class="sub lbl" id="sub-w">${lastLine(x,i,before)}</span>`}</button>${knob('w',1,'More weight')}</div><div class="dial r">${knob('r',-1,'Fewer reps')}<button class="read" id="${p}read-r" data-a="pad" data-f="r" aria-label="Enter reps"${j('回数（タップで数字入力）')}><span class="n">${readR(t.r,p)}</span>${p?'':`<span class="sub lbl"${t.wu||t.at?'':j(`目標 ${x.reps}回`)}>${t.wu||t.at?'&nbsp;':`<span>Target</span><span class="num">${x.reps}</span>`}</span>`}</button>${knob('r',1,'More reps')}</div>`;};
@@ -1707,7 +1902,7 @@ function renderWorkout(){
   let body,dock='';
   if(!x){body=`<div class="blank"><b${j('種目がありません')}>No exercises</b><button class="btn ink" data-a="lib" data-kind="session"${j('種目を追加')}>Add exercise</button></div>`;}
   else{
-    const mx=!!x.max,bw=mx&&x.sets.every(t=>t.w===0),last=lastPerf(x.ex,a.start,!mx),ai=edit?-1:x.sets.findIndex(open),name=nm(x),nl=name.length;
+    const mx=!!x.max,bw=mx&&x.sets.every(t=>t.w===0),last=prevPerf(x,a.start),ai=edit?-1:x.sets.findIndex(open),name=nm(x),nl=name.length;
     const b0=mx?bestBefore(x.ex,a.start):null,tested=mx?(bw?repMaxOf(x.ex):maxOf(x.ex)):0,nWork=x.sets.filter(t=>!t.wu).length,nWu=x.sets.length-nWork;
     /* until the first working set is logged: warm-ups can be added and the suggestion still applies */
     const fresh=!mx&&!x.sets.some(t=>t.done&&!t.wu),tjOf=t=>t.w>0?`${fw(t.w)}kg × ${t.r}回`:`自重 × ${t.r}回`;
@@ -1723,6 +1918,7 @@ function renderWorkout(){
       :t.wu?`<span class="lbl"${j(`ウォームアップ ${nWu}セット中の${setLab(x,ai).replace('W','')}セット目`)}>Warm-up <b>${setLab(x,ai).replace('W','')}</b> / ${nWu}</span>`
       :`<span class="lbl"${j(`${nWork}セット中の${setLab(x,ai)}セット目`)}>Set <b>${setLab(x,ai)}</b> / ${nWork}</span>`;
     const hr=mx?(bw?`<span class="lbl"${j(`これまでの最高回数：${Math.max(b0.r,tested)}回`)}>Best <b>${Math.max(b0.r,tested)||'—'}</b> reps</span>`:`<span class="lbl"${j(`推定1RM ${f1(b0.e)}kg　実測MAX ${tested?fw(tested)+'kg':'記録なし'}`)}>Est. 1RM <b>${b0.e?f1(b0.e):'—'}</b>&nbsp;&nbsp;&nbsp;Max <b>${tested?fw(tested):'—'}</b></span>`)
+      :x.dup?(q=>`<span class="lbl"${j(`${DUP.ja}　${dupJa(q)}　目標RPE ${q.lo}〜${q.hi}`)}>${dupName(q)}&nbsp;&nbsp;&nbsp;RPE <b>${q.lo}–${q.hi}</b></span>`)(dupStep(x.dup.n))
       :`<span class="lbl w-prev"${j(last?`前回 ${jaDate(last.s.start)}：${jaSets(last.it.sets)}`:'はじめての種目')}>${last?`Last <b>${fmtDate(last.s.start)}</b>`:'First time'}</span>`;
     const sug=!fresh||edit?'':x.sug?`<button class="hint${x.sugOn?' on':''}" data-a="sug"${j(x.sugOn?`+${x.sug}kg を今日のセットに反映しました（タップで元にもどす）`:`前回は全セットで目標回数を達成${x.sugRpe?`（${rpeJa(x.sugRpe)}）`:''}。+${x.sug}kg を提案します（タップで今日のセットに反映）`)}>${ic('arrow',16,2.2)}<span class="num">+${x.sug} KG</span><span class="lbl">${x.sugOn?'Applied':'Suggested'}${x.sugRpe&&!x.sugOn?` · RPE ${x.sugRpe}`:''}</span><span class="hb">${x.sugOn?'Undo':'Apply'}</span></button>`
       :x.sugRpe?`<p class="hold lbl"${j(`前回は全セットで目標回数を達成しましたが、余力がほとんどありませんでした（${rpeJa(x.sugRpe)}）。今日は同じ重さをすすめます`)}><b>Hold</b> · Last RPE ${x.sugRpe}</p>`:'';
@@ -1730,18 +1926,18 @@ function renderWorkout(){
       :`<button class="lbl" data-a="addset"${j('セットを追加')}>+ Set</button>${fresh&&x.sets.some(q=>open(q)&&!q.wu)?`<button class="lbl" data-a="warmup"${j('ウォームアップを1セット追加（総量・自己ベスト・増量提案に数えません）')}>+ Warm-up</button>`:''}${t?`<button class="lbl" data-a="skip"${j('このセットをスキップ（記録には残りません）')}>Skip</button>`:''}${x.sets.length?`<button class="lbl" data-a="edit-sets"${j('セットを個別に削除する・ウォームアップの印を変える')}>Edit</button>`:''}`;
     let mid='';
     if(t)mid=`<div class="stage" id="stage">${stageHtml(x.ex,t.w)}</div><div class="live${U.hit?' hit':''}" id="live">${matchRow(x,ai)}${dials(x,ai,'',a.start)}${rv?'':rpeRow(x,ai)}</div>`;
-    else if(!edit&&x.sets.length){const ws=work(x).filter(q=>q.done),lt=ws[ws.length-1]||x.sets[x.sets.length-1],v=ws.reduce((n,q)=>n+q.w*q.r,0),d=vsLast({ex:x.ex,max:x.max,sets:ws},a.start);
+    else if(!edit&&x.sets.length){const ws=work(x).filter(q=>q.done),lt=ws[ws.length-1]||x.sets[x.sets.length-1],v=ws.reduce((n,q)=>n+q.w*q.r,0),d=vsLast({ex:x.ex,max:x.max,dup:x.dup,sets:ws},a.start);
       mid=`<div class="stage" id="stage">${stageHtml(x.ex,lt.w)}</div><div class="tri w-done" id="live"><div${j(`完了：${ws.length}セット`)}><b>${ws.length}</b><span class="lbl">Sets</span></div><div${j(v?`この種目の総量：${fmtKg(v)}kg`:`合計回数：${ws.reduce((n,q)=>n+q.r,0)}回`)}><b>${v?fmtKg(v):ws.reduce((n,q)=>n+q.r,0)}<span class="lbl">${v?'KG':'REPS'}</span></b><span class="lbl">${v?'Volume':'Total'}</span></div><div${j(d?`前回との差（${d.un==='KG'?'推定1RM':'最高回数'}）：${sgn(d.d)}${f1(Math.abs(d.d))}${d.un==='KG'?'kg':'回'}`:'前回の記録なし')}><b${d&&d.d>0?' class="up"':''}>${d?(d.d?sgn(d.d)+f1(Math.abs(d.d)):'±0'):'—'}</b><span class="lbl">vs last</span></div></div>`;}
     if(edit)dock=`<button class="go bar-btn" data-a="edit-sets"${j('セットの編集を終える')}>Done editing</button>`;
     else if(t)dock=t.at?`<div class="go-split"><button class="btn line miss" data-a="miss"${j('失敗（挙がらなかった）')}>Missed</button><button class="go bar-btn" data-a="done"${j('成功（挙がった）')}>${ic('check',20,2.6)}Made it</button></div>`
       :`<button class="go bar-btn" data-a="done"${j(`${setJa(x,ai)}を完了（記録して休憩へ）`)}>${ic('check',20,2.6)}${setName(x,ai)} done</button>`;
-    else if(mx){const lt=[...x.sets].reverse().find(q=>q.at),nw=lt?(lt.miss?lt.w:round2(lt.w+exSetting(x.ex,'step'))):0;
+    else if(mx){const lt=[...x.sets].reverse().find(q=>q.at),nw=lt?nextTry(x,lt):0;
       dock=`<div class="go-split"><button class="btn line" data-a="attempt"${j(bw?'もう1回、最大回数に挑戦する':`次の試技を追加（${fw(nw)}kg）`)}>Next attempt<small class="num">${bw?'':fw(nw)+' KG'}</small></button><button class="go bar-btn${U.hit?' gleam':''}" data-a="${nx>=0?'next-ex':'finish'}"${j(nx>=0?'次の種目へ':'MAXチャレンジを終了して保存')}>${nx>=0?'Next':'Finish'}</button></div>`;}
     else dock=nx>=0?`<button class="go two bar-btn${U.hit?' gleam':''}" data-a="next-ex"${j(`次の種目へ：${nj(a.items[nx])||nm(a.items[nx])}`)}><span>Next</span>${rv?'':`<small>${esc(nm(a.items[nx]))}</small>`}</button>`
       :`<button class="go bar-btn${U.hit?' gleam':''}" data-a="finish"${j('トレーニングを終了して保存（あとから「Back to workout」で戻れます）')}>Finish workout</button>`;
     const alt=(()=>{if(edit||!x.alt||x.sets.some(q=>q.done))return '';const ap=altPair(a.rid,x.ex);if(!ap)return '';const m=Object.assign({},ap.main,{alternate:undefined});return `<div class="alt-row w"><span class="lbl"${j('今日の主種目（セットを始める前なら切り替えられます）')}>Today</span>${altSeg(x.ex,m,ap.main.alternate,'alt-now')}</div>`;})();
     body=`<div class="w-title-row"><p class="w-count lbl"${j(`${a.items.length}種目中の${a.cur+1}種目目`)}><span class="num">${a.cur+1}</span> / ${a.items.length}</p><div class="w-nav"><button data-a="note" class="${x.note?'has':''}" aria-label="Note"${j(x.note?`この種目のメモ：${x.note}`:'この種目にメモを書く')}>${ic('note',20)}</button><button data-a="ov" aria-label="Exercises"${j('今日の種目の一覧（順番の入れ替え・種目の交換・追加）')}>${ic('list',20)}</button><button data-a="go" data-d="-1" aria-label="Previous exercise"${a.cur===0?' disabled':''}${j('前の種目')}>${ic('left',22)}</button><button data-a="go" data-d="1" aria-label="Next exercise"${a.cur>=a.items.length-1?' disabled':''}${j('次の種目')}>${ic('right',22)}</button></div></div>
-      ${mx?`<p class="lbl w-kind"${j('MAXチャレンジ')}>Max challenge</p>`:''}<h1 class="w-title${nl>17?' long':''}"${j(nj(x))}>${esc(name)}</h1>
+      ${mx?`<p class="lbl w-kind"${j(x.dup?`${DUP.ja}　${dupJa(dupStep(x.dup.n))}　MAX測定（目標 ${fw(x.dup.goal)}kg）`:'MAXチャレンジ')}>${x.dup?`${dupName(dupStep(x.dup.n))} · Max test`:'Max challenge'}</p>`:''}<h1 class="w-title${nl>17?' long':''}"${j(nj(x))}>${esc(name)}</h1>
       ${alt}
       ${!mx&&last&&last.it.note&&!edit?`<p class="w-note"${j('前回この種目に書いたメモ')}><span class="lbl">Last note</span><span>${esc(last.it.note)}</span></p>`:''}
       ${x.note&&!edit?`<p class="w-note"${j('今日のメモ')}><span class="lbl">Note</span><span>${esc(x.note)}</span></p>`:''}
@@ -1756,7 +1952,7 @@ function renderWorkout(){
   const nb=inner.querySelector('.w-body'),rl=inner.querySelector('.rail');if(keep)nb.scrollTop=y;
   if(rl){const c=rl.querySelector('.cur');rl.scrollLeft=keep?rx:0;if(c&&rl.scrollWidth>rl.clientWidth)rl.scrollLeft=Math.max(0,c.offsetLeft-rl.clientWidth/2+c.offsetWidth/2);}
   renderRest(x,rv);
-  el.classList.add('open');U.fresh=-1;U.pop=-1;U.hit=false;updateRest();
+  el.classList.add('open');U.fresh=-1;U.pop=-1;U.hit=false;updateRest();rpeSeat();
 }
 /* ── rest ── counts up from the last set and stops at ten minutes; the signal sounds once at the chosen time */
 const REST_CAP=600;
@@ -1811,7 +2007,7 @@ function paint(f,t,dir){
   const a=S.active,x=a.items[a.cur],i=x.sets.indexOf(t);
   const sb=$('#sub-w');if(sb&&f==='w')sb.innerHTML=lastLine(x,i,a.start);
   const sv=document.querySelector('#w-inner .rail .cur .v');if(sv)sv.innerHTML=cell(t);
-  if(f==='w')setStage(x.ex,t.w,true);
+  if(f==='w'){setStage(x.ex,t.w,true);const h=adjRow(x,i);if(h)document.querySelectorAll('#workout .adj').forEach(e=>{e.outerHTML=h;});}
 }
 function setStage(ex,w,slide){const st=$('#stage');if(!st)return;const p=st.querySelector('.pls'),was=p?p.dataset.p.split(',').filter(Boolean).map(Number):[];st.innerHTML=stageHtml(ex,w,slide&&p?was:null);}
 const liveSet=()=>{const a=S.active;if(!a)return null;const x=a.items[a.cur];return x?x.sets.find(open)||null:null;};
@@ -1839,7 +2035,7 @@ function renderSummary(){
     const r=Math.max(...p.map(t=>t.r));return {name:nm(x),ja:nj(x),val:r,unit:'REPS',lbl:'Best reps',lj:'最高回数',d:(r-b.r)+' REPS',dj:(r-b.r)+'回'};}).filter(Boolean);
   const v=vol(s),dv=prev?Math.round(v-vol(prev)):0,after=life(),before=after-v,r0=rankOf(before),r1=rankOf(after),up=r1.i>r0.i;let k=0;
   const rt=S.routines.find(r=>r.id===s.rid),nextR=S.routines.find(r=>r.id===S.nextId);
-  const sg=s.kind==='max'?[]:s.items.map(x=>{const ri=(rt&&rt.items.flatMap(y=>y.alternate?[y,y.alternate]:[y]).find(y=>y.ex===x.ex))||{},o=Number.isFinite(ri.weight)?{up:0,txt:ri.weight?fw(ri.weight):'BW',unit:ri.weight?'KG':'',note:`Planned · ${ri.sets} × ${ri.reps}`,ja:`設定済み：${fw(ri.weight)}kg × ${ri.reps}回 × ${ri.sets}セット。次回もこの内容で始まります`}:suggest(x,x.reps||ri.reps,ri.sets);return o?Object.assign(o,{x}):null;}).filter(Boolean);
+  const sg=s.kind==='max'?[]:s.items.map(x=>{if(x.dup)return null;const ri=(rt&&rt.items.flatMap(y=>y.alternate?[y,y.alternate]:[y]).find(y=>y.ex===x.ex))||{},o=Number.isFinite(ri.weight)?{up:0,txt:ri.weight?fw(ri.weight):'BW',unit:ri.weight?'KG':'',note:`Planned · ${ri.sets} × ${ri.reps}`,ja:`設定済み：${fw(ri.weight)}kg × ${ri.reps}回 × ${ri.sets}セット。次回もこの内容で始まります`}:suggest(x,x.reps||ri.reps,ri.sets);return o?Object.assign(o,{x}):null;}).filter(Boolean);
   const wkc=wkCount(wk0(s.start)),wkHit=wkc===S.goals.week&&S.sessions[S.sessions.length-1]===s;
   const gh=s.items.map(x=>{const g=S.goals.lifts[x.ex];if(!g)return null;const b0=bestBefore(x.ex,s.start),b1=bestBefore(x.ex,s.start+1),mx=maxOf(x.ex),r=g.type==='r',v0=r?b0.r:Math.max(b0.e,mx),v1=r?b1.r:Math.max(b1.e,mx);return v0<g.target&&v1>=g.target?{x,g,r}:null;}).filter(Boolean);
   /* a max test reports the number it set */
@@ -1850,12 +2046,13 @@ function renderSummary(){
   const prOf=new Map(s.items.map(x=>[x,prs.find(p=>p.name===nm(x))])),sgOf=new Map(sg.map(o=>[o.x,o]));
   const its=s.items.map(x=>{const ws=work(x),c=s.kind==='max'?null:vsLast(x,s.start);return {x,ws,c,up:!!prOf.get(x)||!!(c&&c.d>0),v:ws.reduce((n,t)=>n+t.w*t.r,0)};}),upN=its.filter(o=>o.up).length;
   const mv=Math.max(1,...its.map(o=>o.v)),bars=its.map(o=>({h:o.v?.34+.66*Math.sqrt(o.v/mv):.3+.04*Math.min(5,o.ws.length),c:o.up?'var(--day)':'#8D9199',ja:`${nj(o.x)||nm(o.x)}　${o.v?fmtKg(o.v)+'kg':o.ws.reduce((n,t)=>n+t.r,0)+'回'}${o.up?'　前回より上':''}`}));
-  const mtU=mt.find(o=>o.up),big=up?['Rank up',`ランクアップ：${r1.name}`]:mtU?[mtU.before?'New max':'First max','MAX更新']:gh.length?['Goal reached','目標達成']:prs.length?[prs.length===1?'New record':`${prs.length} new records`,`自己ベスト更新 ${prs.length}種目`]:upN?[`${upN} of ${its.length} up`,`${its.length}種目のうち${upN}種目が前回より上`]:dv>0?['More volume','前回より総量が増えました']:['Done','完了'];
+  const mtU=mt.find(o=>o.up),dx=mt.find(o=>o.x.dup),big=dx&&dx.best>=dx.x.dup.goal?['Goal reached',`8週間の目標 ${fw(dx.x.dup.goal)}kg を達成`]:up?['Rank up',`ランクアップ：${r1.name}`]:mtU?[mtU.before?'New max':'First max','MAX更新']:gh.length?['Goal reached','目標達成']:prs.length?[prs.length===1?'New record':`${prs.length} new records`,`自己ベスト更新 ${prs.length}種目`]:upN?[`${upN} of ${its.length} up`,`${its.length}種目のうち${upN}種目が前回より上`]:dv>0?['More volume','前回より総量が増えました']:['Done','完了'];
   el.innerHTML=`<div class="sum-body"><div class="sum-top"><span class="lbl"${j((s.ja||s.name)+'　完了')}><b>${esc(s.name)}</b></span><span class="lbl"${j(jaDate(s.start))}>${dateLong(s.start)}</span></div>
     ${rack(bars,'grow sum-bar',`--n:${Math.round(Math.min(30,250/bars.length))}`)}
     <h1 class="sum-head fit" data-max="48"${j(big[1])}><span>${big[0]}</span></h1><span class="lbl sum-sub"${j(prev?`前回の${s.ja||s.name}（${jaDate(prev.start)}）より総量 ${sgn(dv)}${fmtKg(Math.abs(dv))}kg`:'')}>${prev?`<b>${sgn(dv)}${fmtKg(Math.abs(dv))} kg</b> vs ${fmtDate(prev.start)}`:'&nbsp;'}</span>
     <div class="tri"><div${j(`時間：${mins(s)}分`)}><b><span class="cu" data-n="${mins(s)}">${mins(s)}</span><span class="lbl">MIN</span></b><span class="lbl">Time</span></div><div${j(`総量（重量×回数の合計）：${fmtKg(v)}kg`)}><b><span class="cu" data-n="${Math.round(v)}" data-c="1">${fmtKg(v)}</span><span class="lbl">KG</span></b><span class="lbl">Volume</span></div><div${j(`セット数：${setCount(s)}`)}><b><span class="cu" data-n="${setCount(s)}">${setCount(s)}</span></b><span class="lbl">Sets</span></div></div>
-    ${mt.map(o=>`<div class="kv max" style="--i:${k++}"${j(`${nj(o.x)||nm(o.x)}　MAX ${o.best?fw(o.best)+(o.bw?'回':'kg'):'成功なし'}${o.before?`（これまで ${fw(o.before)}${o.bw?'回':'kg'}）`:''}${o.up?'　更新！':''}`)}><span class="nm">${esc(nm(o.x))}<span class="lbl${o.up?' hot':''}">${o.up?(o.before?'New max':'First max'):'Tested max'}${(o.x.miss||[]).length?`&nbsp;&nbsp;·&nbsp;&nbsp;${o.x.miss.length} missed`:''}</span></span><span class="v"><b${o.up?' class="up"':''}>${o.best?fw(o.best):'—'}<span class="lbl">${o.bw?'REPS':'KG'}</span></b><span class="lbl${o.up?' up':''}">${o.before?(o.up?`+${fw(round2(o.best-o.before))} ${o.bw?'REPS':'KG'}`:`Max ${fw(o.before)}`):''}</span></span></div>`).join('')}
+    <div id="sum-dup">${dupSess(s)}</div>
+    ${mt.filter(o=>!o.x.dup).map(o=>`<div class="kv max" style="--i:${k++}"${j(`${nj(o.x)||nm(o.x)}　MAX ${o.best?fw(o.best)+(o.bw?'回':'kg'):'成功なし'}${o.before?`（これまで ${fw(o.before)}${o.bw?'回':'kg'}）`:''}${o.up?'　更新！':''}`)}><span class="nm">${esc(nm(o.x))}<span class="lbl${o.up?' hot':''}">${o.up?(o.before?'New max':'First max'):'Tested max'}${(o.x.miss||[]).length?`&nbsp;&nbsp;·&nbsp;&nbsp;${o.x.miss.length} missed`:''}</span></span><span class="v"><b${o.up?' class="up"':''}>${o.best?fw(o.best):'—'}<span class="lbl">${o.bw?'REPS':'KG'}</span></b><span class="lbl${o.up?' up':''}">${o.before?(o.up?`+${fw(round2(o.best-o.before))} ${o.bw?'REPS':'KG'}`:`Max ${fw(o.before)}`):''}</span></span></div>`).join('')}
     ${gh.map(o=>`<div class="kv" style="--i:${k++}"${j(`目標達成！ ${nj(o.x)||nm(o.x)}：${o.r?'回数':'推定1RM'} ${fw(o.g.target)}${o.r?'回':'kg'}`)}><span class="nm">Goal reached<span class="lbl hot">${esc(nm(o.x))}</span></span><span class="v"><b class="up">${fw(o.g.target)}<span class="lbl">${o.r?'REPS':'KG'}</span></b></span></div>`).join('')}
     ${wkHit?`<div class="kv" style="--i:${k++}"${j(`今週の目標（週${S.goals.week}回）を達成！`)}><span class="nm">Week goal reached<span class="lbl">This week</span></span><span class="v"><b>${wkc}<span class="x">/</span>${S.goals.week}</b><span class="lbl">Sessions</span></span></div>`:''}
     <div class="sec"><span class="lbl"${j('今日の内容と、前回との比較')}>Exercises</span>${upN?`<span class="lbl"${j(`前回より上の種目：${upN}`)}><b>${upN}</b> up</span>`:''}</div>
@@ -1934,7 +2131,7 @@ sess:d=>{const s=S.sessions.find(x=>x.id===d.id);if(!s)return '';
     <div class="frow"><span class="lbl"${j('日付（矢印で前後の日へ）')}>Date</span><span class="tgt" style="margin-left:auto"><button class="s" data-a="se-date" data-d="-1" aria-label="Earlier">‹</button><span class="lbl"${j(jaDate(s.start))}><b>${dateLong(s.start)}</b></span><button class="s" data-a="se-date" data-d="1" aria-label="Later"${sod(s.start)>=sod(Date.now())?' disabled':''}>›</button></span></div>
     <div class="frow"><span class="lbl"${j('トレーニング時間（分）')}>Minutes</span><span class="tgt" style="margin-left:auto"><button data-a="se-dur"${j('タップで変更')}>${mins(s)}</button></span></div>
     ${s.items.map((x,xi)=>`<div class="ex-block"><h3>${esc(nm(x))}<button class="x dl" data-a="se-xdel" data-x="${xi}" aria-label="Remove exercise"${j('この種目を記録から外す')}>${ic('close',16)}</button></h3>
-      ${x.sets.map((t,i)=>`<div class="eset"><span class="num">${setNo(x,i)}</span><span class="tgt"><button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="w"${j('重量（タップで変更）')}>${t.w>0?fw(t.w):'BW'}</button>×<button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="r"${j('回数（タップで変更）')}>${t.r}</button><button class="s" data-a="se-rpe" data-x="${xi}" data-i="${i}"${j(`RPE（タップで切り替え：なし→${RPE_LEVELS.join('→')}）`)}>${t.rpe?'R'+t.rpe:'—'}</button>${x.max?'':`<button class="s" data-a="se-wu" data-x="${xi}" data-i="${i}" aria-pressed="${!!t.wu}" aria-label="Warm-up"${j(t.wu?'ウォームアップの印を外す（通常のセットに戻す）':'このセットをウォームアップにする（総量・自己ベスト・増量提案に数えない）')}>W</button>`}</span><button class="x" style="margin-left:auto" data-a="se-sdel" data-x="${xi}" data-i="${i}" aria-label="Delete set"${j('このセットを消す')}>${ic('close',16)}</button></div>`).join('')}
+      ${x.sets.map((t,i)=>`<div class="eset"><span class="num">${setNo(x,i)}</span><span class="tgt"><button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="w"${j('重量（タップで変更）')}>${t.w>0?fw(t.w):'BW'}</button>×<button data-a="se-val" data-x="${xi}" data-i="${i}" data-f="r"${j('回数（タップで変更）')}>${t.r}</button><button class="s" data-a="se-rpe" data-x="${xi}" data-i="${i}"${j(`RPE（タップで切り替え：なし→${rpeSet(x).join('→')}）`)}>${t.rpe?'R'+t.rpe:'—'}</button>${x.max?'':`<button class="s" data-a="se-wu" data-x="${xi}" data-i="${i}" aria-pressed="${!!t.wu}" aria-label="Warm-up"${j(t.wu?'ウォームアップの印を外す（通常のセットに戻す）':'このセットをウォームアップにする（総量・自己ベスト・増量提案に数えない）')}>W</button>`}</span><button class="x" style="margin-left:auto" data-a="se-sdel" data-x="${xi}" data-i="${i}" aria-label="Delete set"${j('このセットを消す')}>${ic('close',16)}</button></div>`).join('')}
       <button class="lbl" style="height:40px" data-a="se-sadd" data-x="${xi}"${j('セットを追加')}>+ Add set</button></div>`).join('')}
     <div class="gap2"></div><button class="btn line block" data-a="lib" data-kind="edit"${j('種目を追加')}>${ic('plus',18)}Add exercise</button>
     <div class="sec"><span class="lbl"${j('体調の記録')}>How was it</span></div>${condHtml(s)}</div>`;
@@ -1942,9 +2139,10 @@ sess:d=>{const s=S.sessions.find(x=>x.id===d.id);if(!s)return '';
   const dv=prev?Math.round(vol(s)-vol(prev)):0;
   return head(`<i class="pt" style="--c:${col(s.color)}"></i>${esc(s.name)}<span class="lbl">${dateLong(s.start)} ${yr}</span>`,`${s.ja||s.name}　${yr}年${jaDate(s.start)}`,`<span class="acts"><button class="btn line xs" data-a="se-edit"${j('この記録を編集（重量・回数・日付・体調など）')}>Edit</button>${xBtn}</span>`)+`<div class="sheet-body" style="--day:${col(s.color)}"><div class="tri"><div${j(`時間：${mins(s)}分`)}><b>${mins(s)}<span class="lbl">MIN</span></b><span class="lbl">Time</span></div><div${j(`総量（重量×回数の合計）：${fmtKg(vol(s))}kg`)}><b>${fmtKg(vol(s))}<span class="lbl">KG</span></b><span class="lbl">Volume</span></div><div${j(`セット数：${setCount(s)}`)}><b>${p2(setCount(s))}</b><span class="lbl">Sets</span></div></div>
   ${prev?`<div class="kv"${j(`前回の${s.ja||s.name}（${jaDate(prev.start)}）との比較：総量 ${sgn(dv)}${fmtKg(Math.abs(dv))}kg`)}><span class="nm">vs last ${esc(s.name)}<span class="lbl">${fmtDate(prev.start)}</span></span><span class="v"><b${dv>0?' class="up"':''}>${sgn(dv)}${fmtKg(Math.abs(dv))}<span class="lbl">KG</span></b><span class="lbl">Volume</span></span></div>`:''}
+  ${dupSess(s)}
   ${c.feel||c.fatigue||(c.pain||[]).length?`<div class="kv"${j(`体調：調子 ${c.feel||'—'}／5、疲労 ${c.fatigue||'—'}／5${(c.pain||[]).length?`、痛み：${c.pain.map(p=>(PAINS.find(q=>q[0]===p)||[])[1]||p).join('・')}`:''}`)}><span class="nm">Condition<span class="lbl">${(c.pain||[]).length?'PAIN '+c.pain.join(' · '):'No pain'}</span></span><span class="v"><b>${c.feel||'—'}<span class="x">/</span>${c.fatigue||'—'}</b><span class="lbl">Feel / Fatigue</span></span></div>`:''}
   ${s.note?`<p class="w-note" style="padding:12px 0;border-bottom:1px solid var(--line);margin:0"${j('この日のメモ')}><span class="lbl">Note</span><span>${esc(s.note)}</span></p>`:''}
-  ${s.items.map(x=>{const ws=work(x),lp=ws.length?lastPerf(x.ex,s.start):null,ps=lp?work(lp.it):[],te=Math.max(0,...ws.map(t=>e1(t.w,t.r))),pe=lp?Math.max(...ps.map(t=>e1(t.w,t.r))):0,tr=Math.max(...ws.map(t=>t.r)),prr=lp?Math.max(...ps.map(t=>t.r)):0,dl=lp?(te>0||pe>0?round2(te-pe):tr-prr):null,un=te>0||pe>0?'KG':'REPS';
+  ${s.items.map(x=>{const ws=work(x),lp=ws.length?x.dup?prevPerf(x,s.start):lastPerf(x.ex,s.start):null,ps=lp?work(lp.it):[],te=Math.max(0,...ws.map(t=>e1(t.w,t.r))),pe=lp?Math.max(...ps.map(t=>e1(t.w,t.r))):0,tr=Math.max(...ws.map(t=>t.r)),prr=lp?Math.max(...ps.map(t=>t.r)):0,dl=lp?(te>0||pe>0?round2(te-pe):tr-prr):null,un=te>0||pe>0?'KG':'REPS';
     return `<div class="ex-block"${j(`${nj(x)||nm(x)}：${jaSets(x.sets)}${x.sets.some(t=>t.pr)?'　自己ベスト更新':''}${lp?`　前回（${jaDate(lp.s.start)}）比 ${sgn(dl)}${f1(Math.abs(dl))}${un==='KG'?'kg（推定1RM）':'回'}`:''}`)}><h3>${esc(nm(x))}${x.sets.some(t=>t.pr)?'<span class="pr">PR</span>':''}${lp&&dl?`<span class="lbl dl"><b${dl>0?' class="hot"':''}>${sgn(dl)}${f1(Math.abs(dl))}</b> ${un}</span>`:''}</h3><div class="setline">${x.sets.map(t=>`<span class="num${t.pr?' is-pr':''}${t.wu?' wu':''}">${setTxt(t)}${t.rpe?`<small>@${t.rpe}</small>`:''}</span>`).join('')}${(x.miss||[]).map(w=>`<span class="num miss"${j('失敗した試技')}>${w>0?fw(w):'BW'}×0</span>`).join('')}</div>${x.note?`<p class="w-note"><span class="lbl">Note</span><span>${esc(x.note)}</span></p>`:''}</div>`;}).join('')}
   <div class="gap2"></div>${canBack?`<button class="btn line block" data-a="reopen" data-id="${s.id}"${j('完了を取り消して、このトレーニングを続きから再開する')}>${ic('left',16)}Back to workout</button><div class="gap"></div>`:''}<button class="btn line block${d.arm?' arm':''}" data-a="sess-del"${j(d.arm?'もう一度押すと削除します':'この記録を削除')}>${d.arm?'Tap again to delete':'Delete session'}</button></div>`;},
 ex:d=>{const inf=exInfo(d.ex),o=exStats().find(x=>x.ex===d.ex),fav=S.fav.includes(d.ex),g=goalInfo(d.ex),mx=(S.maxes[d.ex]||[]).slice().sort((a,b)=>b.t-a.t),b=bestBefore(d.ex),bw=isBW(d.ex)&&b.w===0;
@@ -1977,6 +2175,7 @@ tpl:d=>{
     <div class="gap2"></div><div class="stack"><button class="btn ink block" data-a="tpl-add"${j('このテンプレートの全メニューを、いまのローテーションの後ろに追加')}>Add all to rotation</button><button class="btn line block${d.arm?' arm':''}" data-a="tpl-replace"${j(d.arm?'もう一度押すと、いまのメニューをすべて置き換えます（記録は消えません）':'いまのローテーションをこのテンプレートに置き換える')}>${d.arm?'Tap again to replace':'Replace rotation'}</button>${mine?`<button class="btn line block" data-a="tpl-del"${j('このテンプレートを削除')}>Delete template</button>`:''}</div></div>`;}
   const row=x=>`<button class="trow" data-a="tpl-view" data-id="${x.id}"${j(`${x.ja||x.name}（${x.routines.map(r=>r.ja||r.name).join('／')}）`)}><span class="row-main"><b>${esc(x.name)}</b><span class="lbl">${x.routines.map(r=>esc(r.name)).join(' · ')}</span></span>${ic('right',18)}</button>`;
   return head('Templates','テンプレート（分割法のひな形）')+`<div class="sheet-body"><div class="sec bare" style="margin-top:0"><span class="lbl"${j('よく使われる分割法')}>Built in</span></div>${TEMPLATES.map(row).join('')}
+  <div class="sec"><span class="lbl"${j('いまのローテーションを残したまま、上に重ねて行うプログラム')}>On top of your rotation</span></div><button class="trow" data-a="dup"${j(`${DUP.ja}（8週間・週3回。最終日にMAX測定）`)}><span class="row-main"><b>${DUP.name}</b><span class="lbl">${S.dup?`${dupNow().log.size} / ${DUP_N} done`:'8 weeks · 3 days a week · Max test'}</span></span>${ic('right',18)}</button>
   <div class="sec"><span class="lbl"${j('自分で保存したテンプレート')}>Mine</span><span class="lbl"><b>${S.templates.length}</b></span></div>${S.templates.map(row).join('')}
   <div class="gap"></div><div class="frow"><input class="field" id="tname" maxlength="24" placeholder="NAME" data-in="tname" value="${esc(d.name||'')}" autocomplete="off" autocapitalize="characters" enterkeyhint="done" aria-label="Template name"><button class="btn line sm" data-a="tpl-save"${S.routines.length?'':' disabled'}${j('いまのローテーション（全メニュー）をテンプレートとして保存')}>Save current</button></div></div>`;},
 cex:d=>{const c=d.c;
@@ -1990,6 +2189,37 @@ lib:d=>{const multi=LIBMULTI.includes(d.kind),hd=LIBHEAD[d.kind]||LIBHEAD.routin
   return head(hd[0],hd[1],d.kind==='custom'?`<button class="btn ink sm" id="custom-go" data-a="custom-go"${d.pick.length?'':' disabled'}${j('えらんだ種目でカスタムデイを始める')}>Start <span class="num">${d.pick.length}</span></button>`:multi?`<button class="btn ink sm" data-a="sheet-close"${j('完了')}>Done</button>`:'')+`<div class="sheet-fixed"><input class="field" id="lib-q" type="search" placeholder="Search ${LIB.length+S.custom.length} exercises" value="${esc(d.q||'')}" data-in="libq" autocomplete="off" aria-label="Search exercises">
   <div class="chips">${['ALL','FAV','TOP','MINE',...PARTS].map(p=>`<button class="chip" data-a="lib-part" data-p="${p}" aria-pressed="${(d.part||'ALL')===p}"${j(PARTJA[p])}>${p==='FAV'?'★ FAV':p}</button>`).join('')}</div>
   <div class="chips">${['ANY',...EQS.slice(0,6)].map(p=>`<button class="chip" data-a="lib-eq" data-p="${p}" aria-pressed="${(d.eq||'ANY')===p}"${j(EQJA[p])}>${p==='ANY'?'ANY GEAR':p}</button>`).join('')}</div></div><div class="sheet-body" id="lib-list">${libList(d)}</div>`;},
+dup:d=>{
+  const q=dupNow(),f=d.f,arrow=(a,k,off,l)=>`<button class="s" data-a="${a}" data-d="${k}" aria-label="${l}"${off?' disabled':''}>${k<0?'‹':'›'}</button>`;
+  if(f){
+    const ok=f.days.length===3,today=dk(Date.now());let end=f.start;if(ok)for(let n=1;n<DUP_N;n++)end=dayAfter(f.days,end);
+    const num=(k,l,ja)=>`<div class="frow pf"><span class="lbl" style="flex:1"${j(ja)}>${l}</span><span class="tgt"><button data-a="dup-num" data-f="${k}" aria-label="${l}"${j(`${ja}（タップで変更）`)}>${fw(f[k])}</button><span class="lbl">KG</span></span></div>`;
+    return head(DUP.name,DUP.ja,f.neu?'':`<button class="btn ink sm" data-a="dup-save"${ok?'':' disabled'}${j('変更を保存する')}>Save</button>`)+`<div class="sheet-body">
+    <p class="sheet-text" style="margin-top:0"${j(f.neu?'週3回・8週間のベンチプレスを、いまのローテーションに重ねて行います。最終日はMAX測定です。メニューの内容は書き換えません。':'これからの日に使います。進行中のトレーニングと、これまでの記録は変わりません。')}>${f.neu?'Bench three days a week for eight weeks, on top of your rotation. It ends with a max test.':'Used from the next day on. Your log stays as it is.'}</p>
+    <div class="set-group"><h3 class="lbl"${j('ベンチプレスを行う曜日（3日えらぶ）')}><span>Bench days</span><span><b>${f.days.length}</b> / 3</span></h3><div class="seg txt">${[1,2,3,4,5,6,0].map(v=>`<button data-a="dup-day" data-v="${v}" aria-pressed="${f.days.includes(v)}"${j(WDJ[v]+'曜日')}>${WD[v]}</button>`).join('')}</div></div>
+    ${f.lock?'':`<div class="frow pf"><span class="lbl" style="flex:1"${j('開始日（1週目1日目）。矢印で、えらんだ曜日のうち前後の日へ')}>Start</span><span class="tgt">${arrow('dup-date',-1,!f.days.length||dupPrev(f.days,f.start)<today,'Earlier')}<span class="lbl dt" data-date="${f.start}"${j(jaDate(dts(f.start)))}><b>${dateLong(dts(f.start))}</b></span>${arrow('dup-date',1,!f.days.length,'Later')}</span></div>
+    ${ok?`<div class="frow pf" style="min-height:44px"><span class="lbl" style="flex:1"${j('予定どおり進んだときのMAX測定の日')}>Max test</span><span class="tgt" style="padding-right:46px"><span class="lbl dt" data-end="${end}"${j(`${new Date(dts(end)).getFullYear()}年${jaDate(dts(end))}`)}>${dateLong(dts(end))}</span></span></div>`:''}`}
+    ${num('base','Est. 1RM','いまの推定MAX（1回だけ挙げられる重さ）。全部の重量がこの値から決まります')}${num('goal','Goal','8週間後の目標')}
+    <div class="set-group" style="margin-top:8px"><h3 class="lbl"${j('プログラムのベンチだけに使う、休憩の合図の時間')}>Rest signal</h3><div class="seg">${[120,180,240,300,360].map(v=>`<button data-a="dup-rest" data-v="${v}" aria-pressed="${f.rest===v}"${j(`${fmtClock(v)}で合図`)}>${fmtClock(v)}</button>`).join('')}</div></div>
+    ${f.rpe?tog('rpe','RPE input','RPEの入力欄。オフのままだと、次のセットの重さの提案が出ません'):''}
+    ${f.neu?`<button class="btn ink block" data-a="dup-save"${ok?'':' disabled'}${j('この内容でプログラムを始める（いまのメニューはそのまま残ります）')}>Start program</button>`:''}
+    <div class="gap"></div>${dupTable(f.base,null)}</div>`;
+  }
+  if(!q)return '';
+  const p=q.p,c=q.log.size,busy=dupBusy(),held=busy?' disabled':'';let top='';
+  if(q.over){const x=dupPart(q.log.get(DUP_N-1),DUP_N-1);top=`${x?dupResult(x):''}<div class="gap2"></div><button class="btn ink block" data-a="dup-new"${j('実測MAXを基準にして、次の8週間を組む')}>New cycle</button><div class="gap2"></div>`;}
+  else{
+    const s=q.st,x=dupItem(p,q.n),late=q.due<q.today,near=d.near;
+    top=`<div class="pgm-next"><div class="sec bare" style="margin-top:0"><span class="lbl"${j(`次：${dupJa(s)}`)}><b>${dupName(s)}</b></span><span class="lbl"${j(`${DUP_N}回中 ${c}回完了`)}><b>${c}</b> / ${DUP_N}</span></div>
+    ${s.max?`<div class="setline"${j(`ウォームアップ：${jaSets(x.sets.filter(t=>t.wu)).replace(/ウォームアップ /g,'')}　試技：${x.dup.tries.map(fw).join('→')}kg を1回ずつ（途中で終えてもOK）`)}>${x.sets.filter(t=>t.wu).map(t=>`<span class="num wu">${setTxt(t)}</span>`).join('')}${x.dup.tries.map(w=>`<span class="num${w===p.goal?' is-pr':''}">${fw(w)}×1</span>`).join('')}</div>`
+      :`<div class="tri" style="grid-template-columns:1.3fr 1fr 1fr"><div${j(`重量：${fw(s.w)}kg`)}><b>${fw(s.w)}<span class="lbl">KG</span></b><span class="lbl">Weight</span></div><div${j(`${s.sets}セット × ${s.r}回`)}><b>${s.sets}×${s.r}</b><span class="lbl">Sets</span></div><div${j(`目標RPE ${s.lo}〜${s.hi}`)}><b>${s.lo}–${s.hi}</b><span class="lbl">RPE</span></div></div>`}
+    ${busy?`<button class="btn ink block" data-a="dup-back"${j('進行中のトレーニングにもどる（終えるまで、プログラムの変更・一時停止・終了はできません）')}>Back to workout</button>`
+      :p.paused?`<button class="btn ink block" data-a="dup-pause"${j('プログラムを再開する')}>Resume program</button>`
+      :`<div class="frow pf"><span class="lbl" style="flex:1"${j(`予定日。矢印で前後の日へ移せます${late?'（過ぎていても、やるまで先へは進みません）':''}`)}>${late?'Due':'Date'}</span><span class="tgt">${arrow('dup-move',-1,q.due<=q.today,'Earlier')}<span class="lbl dt" data-date="${q.due}"${j(jaDate(dts(q.due)))}><b${late?' class="hot"':''}>${dateLong(dts(q.due))}</b></span>${arrow('dup-move',1,false,'Later')}</span></div>
+      <button class="btn ink block" data-a="dup-start"${j(near?'前回のベンチから間が空いていません。それでも始めるときはもう一度押す':`${s.max?'MAX測定':'ベンチだけ'}をいますぐ始める（ローテーションは進みません）`)}>${near?`Benched ${near} · tap again`:s.max?'Start max test':'Start bench only'}</button>`}</div>`;
+  }
+  return head(DUP.name,`${DUP.ja}（${q.over?'終了':p.paused?'一時停止中':'進行中'}）`)+`<div class="sheet-body" style="--day:var(--red)">${top}
+  ${dupTable(p.base,q)}<div class="gap2"></div><div class="stack">${q.over?'':`<div class="${p.paused?'stack':'split'}"><button class="btn line" data-a="dup-edit"${held}${j('曜日・推定MAX・目標・休憩を変える')}>Edit plan</button>${p.paused?'':`<button class="btn line" data-a="dup-pause"${held}${j('一時停止する（再開するまで、いつものメニューに戻ります）')}>Pause</button>`}</div>`}<button class="btn line block${d.arm?' arm':''}" data-a="dup-end"${held}${j(d.arm?'もう一度押すと、プログラムを終えて進み具合を消します（トレーニングの記録は残ります）':'プログラムを終える（トレーニングの記録は残ります）')}>${d.arm?'Tap again to end':q.over?'Close program':'End program'}</button></div></div>`;},
 other:d=>head('Other session','ほかのトレーニング（ローテーションは進みません）')+`<div class="sheet-body">
   <button class="trow" data-a="custom"${j('カスタムデイ：好きな種目をえらんで記録する（ローテーションは進みません）')}><i class="pt" style="--c:var(--violet)"></i><span class="row-main"><b>Custom day</b><span class="lbl">Pick any exercises · rotation stays</span></span>${ic('right',18)}</button>
   <button class="trow" data-a="lib" data-kind="max"${j('MAXチャレンジ：ウォームアップから1回の最大重量に挑戦する')}><i class="pt" style="--c:var(--orange)"></i><span class="row-main"><b>Max challenge</b><span class="lbl">Warm-up ladder to a one-rep max</span></span>${ic('right',18)}</button></div>`,
@@ -2011,11 +2241,20 @@ const topSheet=()=>sheets[sheets.length-1];
 /* start and resume stay under the thumb, whatever the length of the list */
 function startDock(){
   const a=S.active,r=curRoutine();if(a){const dn=doneCount(a),tot=totalSets(a);return `<div class="start-dock"><button class="hero-go bar-btn" data-a="resume"${j('トレーニングを再開')}><span>Resume</span><small>${dn} / ${tot}</small></button></div>`;}
-  if(!r)return '';const n=totalSets(r);
-  return `<div class="start-dock">${r.items.length?`<button class="hero-go bar-btn" data-a="start"${j(`開始（${r.ja||r.name}・全${n}セット）`)}><span>Start</span><small>${n} SETS</small></button>`:`<button class="hero-go bar-btn" data-a="edit-routine" data-id="${r.id}"${j('種目を追加する')}><span>Add exercises</span></button>`}</div>`;
+  const t=todayOf(r),o=t.mode==='solo'?dupDay(t.q.st.max):r;if(!o)return '';const n=totalSets({items:t.all});
+  return `<div class="start-dock">${t.all.length||t.mode?`<button class="hero-go bar-btn" data-a="start"${n?'':' disabled'}${j(`開始（${o.ja||o.name}・全${n}セット）`)}><span>Start</span><small>${n} SETS</small></button>`:`<button class="hero-go bar-btn" data-a="edit-routine" data-id="${r.id}"${j('種目を追加する')}><span>Add exercises</span></button>`}</div>`;
+}
+/* past midnight, or back in the app on another day: what is on screen is drawn again for today. The workout, the finished session and
+   anything being typed or edited are left alone; only a start date that has gone by is moved on in an unsaved plan */
+function dayTurn(){
+  const k=dk(Date.now());if(!U.day||U.day===k)return false;
+  sheets.forEach(d=>{if(d.type!=='dup')return;d.arm=false;d.near='';const f=d.f;if(f&&f.neu&&f.start<k&&f.days.length)f.start=f.set?dayOn(f.days,k):dupFirst(f.days);});
+  renderMain(true);sheets.forEach(d=>{if(d.type==='dup')renderSheet(d);});
+  const b=$('#sum-dup'),s=b&&S.sessions.find(s=>s.id===U.summary);if(s)b.innerHTML=dupSess(s);
+  return true;
 }
 function renderMain(keep){
-  const v=$('#view'),y=v.scrollTop,flip=U.flip,boot=U.boot;v.innerHTML=VIEWS[U.tab]();v.scrollTop=keep?y:0;U.flip=false;U.boot=false;
+  U.day=dk(Date.now());const v=$('#view'),y=v.scrollTop,flip=U.flip,boot=U.boot;v.innerHTML=VIEWS[U.tab]();v.scrollTop=keep?y:0;U.flip=false;U.boot=false;
   if(U.turn){U.turn=false;v.classList.remove('turn');void v.offsetWidth;v.classList.add('turn');clearTimeout(renderMain.t);renderMain.t=setTimeout(()=>v.classList.remove('turn'),700);}
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',t.dataset.tab===U.tab?'page':'false'));
   const a=S.active;
@@ -2049,12 +2288,25 @@ async function download(name,data){
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}`;};
 
 /* ── actions ── */
-function pickBy(d){const n=S.routines.length;if(n<2||S.active)return;const i=S.routines.indexOf(curRoutine()),k=i+d;if(k<0||k>=n)return;U.pick=S.routines[k].id;U.flip=true;Snd.tick(d);renderMain(true);}
+/* a new program waits for the first bench day of a week, so that week one runs in order */
+const dupFirst=list=>dayOn([Math.min(...list)],dk(Date.now()));
+const dupPrev=(list,k)=>{let i=0;do k=dadd(k,-1);while(!list.includes(wdOf(k))&&++i<7);return k;};
+const dupGoal=base=>Math.min(500,rdTo(round2(base*DUP.goal/DUP.ref),2.5));
+const dupHeld=()=>{const b=dupBusy();if(b)say('Finish the current workout first');return b;};
+/* the sheet edits a draft; the program changes only when it is saved */
+const dupDraft=p=>p?{days:[...p.days],start:p.start,base:p.base,goal:p.goal,rest:p.rest,lock:!!dupNow().last,own:true,set:true,rpe:!S.settings.rpe}:{neu:true,days:[...DUP.days],start:dupFirst(DUP.days),base:DUP.ref,goal:DUP.goal,rest:DUP.rest,rpe:!S.settings.rpe};
+const dupOpen=(d,f)=>{d.f=f;d.arm=false;d.near='';renderSheet(d);d.el.querySelector('.sheet-body').scrollTop=0;};
+/* choosing a routine while the bench stands alone puts the routine back into the day */
+function unSolo(){const t=todayOf(curRoutine());if(S.active||t.mode!=='solo'||t.modes.length<2)return false;S.dup.pick={k:t.q.today,m:t.q.st.max?'off':'both'};save();return true;}
+function pickBy(d){const n=S.routines.length;if(unSolo()){U.flip=true;Snd.tick(d);renderMain(true);return;}if(n<2||S.active)return;const i=S.routines.indexOf(curRoutine()),k=i+d;if(k<0||k>=n)return;U.pick=S.routines[k].id;U.flip=true;Snd.tick(d);renderMain(true);}
 const A={
 tab(el){if(U.tab===el.dataset.tab){$('#view').scrollTo({top:0,behavior:'smooth'});return;}U.tab=el.dataset.tab;U.rot=null;U.turn=true;U.flip=U.tab==='home';renderMain(false);},
 settings(){openSheet({type:'settings',full:true});},
-pick(el){const r=curRoutine();if(r&&r.id===el.dataset.id)return;U.pick=el.dataset.id;U.flip=true;Snd.tick(1);renderMain(true);},
-start(el){const r=curRoutine();if(!r||!r.items.length)return;const rc=el.getBoundingClientRect();S.active=buildSession(r);U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(r.color),speed:480});refresh();},
+pick(el){const r=curRoutine();if(!unSolo()&&r&&r.id===el.dataset.id)return;U.pick=el.dataset.id;U.flip=true;Snd.tick(1);renderMain(true);},
+start(el){const rc=el.getBoundingClientRect();
+  /* never begin a day other than the one that was on screen */
+  if(dayTurn()&&S.dup){say('New day · check the plan');return;}
+  const r=curRoutine(),a=S.active?null:buildToday(r);if(!a)return;S.active=a;U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(a.color),speed:480});refresh();},
 resume(){U.workoutOpen=true;wake();renderAll();},
 minimize(){U.workoutOpen=false;renderAll();},
 step(el){const t=liveSet();if(!t)return;const f=el.dataset.f,d=+el.dataset.d;if(f==='w')t.w=Math.max(0,round2(t.w+d*exSetting(S.active.items[S.active.cur].ex,'step')));else t.r=Math.max(1,t.r+d);
@@ -2074,7 +2326,7 @@ done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex
   if(t.at&&t.r>=1){const bw=t.w===0,prevMax=bw?repMaxOf(x.ex):maxOf(x.ex),sb=Math.max(0,...x.sets.filter(o=>o!==t&&o.done&&o.at).map(o=>bw?o.r:o.w)),v=bw?t.r:t.w;
     if(v>prevMax&&v>sb){t.nm=1;nmx={val:bw?t.r:fw(t.w),unit:bw?'REPS':'KG',first:!prevMax};}}
   const exDone=!x.sets.some(open),allDone=!a.items.some(y=>y.sets.some(open));
-  a.rest=!allDone&&S.settings.auto?restFor(x.ex):null;U.rv=!!a.rest;
+  a.rest=(!allDone||(x.dup&&x.max))&&S.settings.auto?restFor(x.ex,x.dup&&x.dup.rest):null;U.rv=!!a.rest;
   U.fresh=i;U.hit=true;if(exDone)U.pop=a.cur;refresh();
   /* the strike: steel on steel, a fan of sparks, and the bar takes another plate. None of it waits for a touch. */
   const big=pr||nmx;
@@ -2087,17 +2339,19 @@ done(el){const a=S.active,x=a.items[a.cur];if(!x)return;const i=x.sets.findIndex
     else toast(`<span class="lbl hot">New PR</span><span class="lbl">${pr.sub}</span><span class="num">${pr.val}</span><span class="lbl">${pr.unit}</span>`);}
   else if(exDone)setTimeout(()=>Snd.chime(),140);
   if(exDone)FX.at(document.querySelector('.barbell i.cur'),{n:12,color:hex,speed:260,life:.42});},
-miss(){const a=S.active,x=a.items[a.cur],t=liveSet();if(!t)return;t.skip=1;t.miss=1;delete t.rpe;a.rest=S.settings.auto?restFor(x.ex):null;U.rv=!!a.rest;buzz(30);refresh();},
+miss(){const a=S.active,x=a.items[a.cur],t=liveSet();if(!t)return;t.skip=1;t.miss=1;delete t.rpe;a.rest=S.settings.auto?restFor(x.ex,x.dup&&x.dup.rest):null;U.rv=!!a.rest;buzz(30);refresh();},
 attempt(){const a=S.active,x=a.items[a.cur];if(!x)return;const lt=[...x.sets].reverse().find(t=>t.at)||x.sets[x.sets.length-1];if(!lt)return;
-  const bw=lt.w===0,w=bw?0:(lt.miss?lt.w:round2(lt.w+exSetting(x.ex,'step'))),r=bw?(lt.miss?lt.r:lt.r+1):1;
+  const bw=lt.w===0,w=bw?0:nextTry(x,lt),r=bw?(lt.miss?lt.r:lt.r+1):1;
   x.sets.push({w,r,done:false,pw:w,at:1});Snd.tick(1);refresh();},
-undo(el){const a=S.active,t=a.items[a.cur].sets[+el.dataset.i];if(!t)return;t.done=false;delete t.pr;delete t.nm;a.rest=null;refresh();},
+undo(el){const a=S.active,x=a.items[a.cur],i=+el.dataset.i,t=x.sets[i];if(!t)return;t.done=false;delete t.pr;delete t.nm;a.rest=null;
+  /* what this set had changed further on goes back to the plan */
+  x.sets.slice(i+1).forEach(q=>{if(q.adj&&open(q)){q.w=q.pw;delete q.adj;}});refresh();},
 skip(){const t=liveSet();if(!t)return;t.skip=true;delete t.rpe;refresh();},
 unskip(el){const a=S.active,t=a.items[a.cur].sets[+el.dataset.i];if(!t)return;delete t.skip;delete t.miss;refresh();},
 addset(){const x=S.active.items[S.active.cur],l=work(x).slice(-1)[0]||x.sets[x.sets.length-1]||{w:startW(x.ex),r:x.reps};const n={w:l.w,r:l.r,done:false,pw:l.w};if(l.at)n.at=1;x.sets.push(n);refresh();},
 /* one warm-up per tap, ahead of the first working set: last time's warm-up when there was one, else a share of today's weight */
 warmup(){const a=S.active,x=a&&a.items[a.cur];if(!x||x.max)return;const i=x.sets.findIndex(t=>open(t)&&!t.wu);if(i<0)return;
-  const top=x.sets[i],wu=x.sets.filter(t=>t.wu),n=wu.length,lp=lastPerf(x.ex,Infinity,true),old=lp?lp.it.sets.filter(t=>t.wu)[n]:null,was=old&&(top.w>0?old.w>0&&old.w<top.w:old.w===0)?old:null;
+  const top=x.sets[i],wu=x.sets.filter(t=>t.wu),n=wu.length,lp=prevPerf(x,Infinity),old=lp?lp.it.sets.filter(t=>t.wu)[n]:null,was=old&&(top.w>0?old.w>0&&old.w<top.w:old.w===0)?old:null;
   const [k,reps]=WARM[Math.min(n,WARM.length-1)],u=exSetting(x.ex,'step'),floor=isBar(x.ex)?(S.settings.bar||20):u;
   const w=top.w>0?Math.min(top.w,Math.max(was?was.w:Math.max(floor,rdTo(top.w*k,u)),n?wu[n-1].w:0)):0,r=was?was.r:top.w>0?reps:Math.max(1,Math.round(top.r/2));
   x.sets.splice(i,0,{w,r,done:false,pw:w,wu:1});Snd.tick(1);refresh();},
@@ -2106,6 +2360,8 @@ warmup(){const a=S.active,x=a&&a.items[a.cur];if(!x||x.max)return;const i=x.sets
 'set-del'(el){const a=S.active,x=a.items[a.cur],i=+el.dataset.i;if(!x||!x.sets[i])return;x.sets.splice(i,1);if(!x.sets.length)U.edit=null;$('#w-inner').dataset.k='';refresh();},
 /* the planned weight is never raised behind the lifter's back: a suggestion waits for a tap */
 sug(){const x=S.active&&S.active.items[S.active.cur];if(!x||!x.sug)return;const d=x.sugOn?-x.sug:x.sug;x.sets.forEach(t=>{if(open(t)&&!t.wu&&t.w>0){t.w=Math.max(0,round2(t.w+d));t.pw=t.w;}});x.sugOn=!x.sugOn;Snd.tick(d>0?1:-1);refresh();},
+adj(){const a=S.active,x=a&&a.items[a.cur],i=x?x.sets.findIndex(open):-1,v=i>=0?dupAdvice(x,i):null;if(!v)return;const t=x.sets[i],on=t.w===v.to;
+  if(on){t.w=t.pw;delete t.adj;}else{t.w=v.to;t.adj=1;}Snd.tick(on===v.d>0?-1:1);refresh();},
 match(){const a=S.active,x=a.items[a.cur],i=x.sets.findIndex(open);if(i<0)return;const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(!pd)return;x.sets.forEach(t=>{if(open(t)&&!t.wu){t.w=pd.w;t.pw=pd.w;}});Snd.tick(1);refresh();},
 mv(el){const l=el.dataset.l,i=+el.dataset.i,to=i+(+el.dataset.d);const arr=l==='routines'?S.routines:l==='items'?S.routines.find(x=>x.id===topSheet().rid).items:S.active.items;if(to<0||to>=arr.length)return;SORT[l](i,to);U.rot=null;Snd.tick(+el.dataset.d);refresh();},
 ord(){U.ord=!U.ord;renderMain(true);},
@@ -2123,8 +2379,11 @@ jump(el){U.edit=null;S.active.cur=+el.dataset.i;U.swap=true;U.rv=false;closeShee
 end(){const a=S.active;if(!a.items.some(x=>x.sets.some(open))&&(doneCount(a)||a.items.some(x=>x.sets.some(t=>t.miss))))return A.finish();openSheet({type:'end'});},
 finish(){const a=S.active;if(!a)return;while(sheets.length)closeSheet();
   const now=Date.now(),prevNext=S.nextId,snap=clone(Object.assign({},a,{rest:null}));
-  const s={id:a.id,rid:a.rid,name:a.name,ja:a.ja||'',color:a.color,start:a.start,end:now,at:now,items:a.items.map(x=>{const o={ex:x.ex,name:nm(x),reps:x.reps,sets:x.sets.filter(t=>t.done).map(t=>{const q={w:t.w,r:t.r};if(t.pr)q.pr=1;if(t.rpe)q.rpe=t.rpe;if(t.wu)q.wu=1;if(t.at)q.at=1;return q;})};if(x.note)o.note=x.note;if(x.max)o.max=1;const ms=x.sets.filter(t=>t.miss).map(t=>t.w);if(ms.length)o.miss=ms;return o;}).filter(x=>x.sets.length||(x.miss||[]).length)};
-  if(a.kind)s.kind=a.kind;if(a.cond)s.cond=a.cond;if(a.note)s.note=a.note;
+  const s={id:a.id,rid:a.rid,name:a.name,ja:a.ja||'',color:a.color,start:a.start,end:now,at:now,items:a.items.map(x=>{const o={ex:x.ex,name:nm(x),reps:x.reps,sets:x.sets.filter(t=>t.done).map(t=>{const q={w:t.w,r:t.r};if(t.pr)q.pr=1;if(t.rpe)q.rpe=t.rpe;if(t.wu)q.wu=1;if(t.at)q.at=1;return q;})};if(x.note)o.note=x.note;if(x.max)o.max=1;const ms=x.sets.filter(t=>t.miss).map(t=>t.w);if(ms.length)o.miss=ms;if(x.dup){o.dup=clone(x.dup);o.dup.ok=dupFull(o)?1:0;}return o;}).filter(x=>x.sets.length||(x.miss||[]).length)};
+  if(a.kind)s.kind=a.kind;
+  /* only the program's bench was done out of a day it had been added to: that day is still to come */
+  if(!a.kind&&s.items.length===1&&s.items[0].dup&&!s.items[0].dup.rep){const d=dupDay();Object.assign(s,{rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color});}
+  if(a.cond)s.cond=a.cond;if(a.note)s.note=a.note;
   if(!s.items.length)return A.discard();
   /* a max test files its best made attempt as a tested max */
   s.items.forEach(x=>{const at=x.sets.filter(t=>t.at&&t.r>=1);if(!at.length)return;const bw=at.every(t=>t.w===0),best=bw?Math.max(...at.map(t=>t.r)):Math.max(...at.map(t=>t.w));(S.maxes[x.ex]=S.maxes[x.ex]||[]).push(bw?{t:now,w:0,r:best,sid:s.id}:{t:now,w:best,sid:s.id});});
@@ -2133,7 +2392,7 @@ finish(){const a=S.active;if(!a)return;while(sheets.length)closeSheet();
   let altUndo=null;
   const i=S.routines.findIndex(r=>r.id===s.rid);if(i>=0){
     const routine=S.routines[i],mi=routine.items.findIndex(item=>item.alternate);
-    if(mi>=0){const main=routine.items[mi],played=s.items.find(x=>(x.ex===main.ex||x.ex===main.alternate.ex)&&work(x).length);
+    if(mi>=0){const main=routine.items[mi],played=s.items.find(x=>!x.dup&&(x.ex===main.ex||x.ex===main.alternate.ex)&&work(x).length);
       if(played){const before=clone(main),{alternate,...current}=main;
         routine.items[mi]=played.ex===main.ex?{...alternate,alternate:current}:main;
         altUndo={rid:routine.id,i:mi,before,after:clone(routine.items[mi])};}}
@@ -2148,8 +2407,8 @@ reopen(el){const id=(el&&el.dataset&&el.dataset.id)||U.summary,s=S.sessions.find
   if(S.active){say('Finish the current workout first');return;}
   const u=S.undo&&S.undo.sid===s.id?S.undo:null;let a;
   if(u&&u.sig===sigOf(s))a=normActive(clone(u.active));
-  else a={rid:s.rid,name:s.name,ja:s.ja||'',color:s.color,start:s.start,cur:0,rest:null,items:s.items.map(x=>{const o={ex:x.ex,name:x.name,reps:x.reps||10,sets:x.sets.map(t=>Object.assign({},t,{done:true,pw:t.w}))};if(x.note)o.note=x.note;if(x.max)o.max=1;(x.miss||[]).forEach(w=>o.sets.push({w,r:1,done:false,pw:w,at:1,skip:1,miss:1}));return o;})};
-  if(s.kind)a.kind=s.kind;if(s.cond)a.cond=s.cond;else delete a.cond;if(s.note)a.note=s.note;else delete a.note;
+  else a={rid:s.rid,name:s.name,ja:s.ja||'',color:s.color,start:s.start,cur:0,rest:null,items:s.items.map(x=>{const o={ex:x.ex,name:x.name,reps:x.reps||10,sets:x.sets.map(t=>Object.assign({},t,{done:true,pw:t.w}))};if(x.note)o.note=x.note;if(x.max)o.max=1;if(x.dup){o.dup=clone(x.dup);delete o.dup.ok;delete o.dup.man;}(x.miss||[]).forEach(w=>o.sets.push({w,r:1,done:false,pw:w,at:1,skip:1,miss:1}));return o;})};
+  if(s.kind&&a.rid===s.rid)a.kind=s.kind;if(s.cond)a.cond=s.cond;else delete a.cond;if(s.note)a.note=s.note;else delete a.note;
   a.id=uid();a.rest=null;
   S.sessions=S.sessions.filter(q=>q!==s);S.deleted.push(s.id);cloudQueue('s_'+s.id);
   Object.keys(S.maxes).forEach(k=>{S.maxes[k]=S.maxes[k].filter(m=>m.sid!==s.id);if(!S.maxes[k].length)delete S.maxes[k];});
@@ -2187,8 +2446,8 @@ sess(el){openSheet({type:'sess',id:el.dataset.id,full:true});},
 'se-val'(el){const s=qSess();if(!s)return;const t=s.items[+el.dataset.x].sets[+el.dataset.i],f=el.dataset.f;
   if(f==='w')openSheet({type:'pad',label:'Weight',ja:'重量',unit:'KG',str:fw(t.w),fresh:true,decimal:true,step:exSetting(s.items[+el.dataset.x].ex,'step'),onOk:v=>{t.w=round2(v);touch(s);renderAll();}});
   else openSheet({type:'pad',label:'Reps',ja:'回数',unit:'REPS',str:String(t.r),fresh:true,decimal:false,step:1,onOk:v=>{t.r=Math.max(1,Math.round(v));touch(s);renderAll();}});},
-'se-rpe'(el){const s=qSess();if(!s)return;const t=s.items[+el.dataset.x].sets[+el.dataset.i];
-  const next=RPE_LEVELS.find(level=>level>(t.rpe||0));
+'se-rpe'(el){const s=qSess();if(!s)return;const x=s.items[+el.dataset.x],t=x.sets[+el.dataset.i];
+  const next=rpeSet(x).find(level=>level>(t.rpe||0));
   if(next===undefined)delete t.rpe;else t.rpe=next;
   touch(s);renderSheet(topSheet());},
 'se-wu'(el){const s=qSess(),x=s&&s.items[+el.dataset.x],t=x&&x.sets[+el.dataset.i];if(!t||x.max)return;if(t.wu)delete t.wu;else t.wu=1;Snd.tick(t.wu?-1:1);touch(s);renderSheet(topSheet());},
@@ -2235,6 +2494,29 @@ tgt(el){const d=topSheet(),r=S.routines.find(x=>x.id===d.rid),x=r.items[+el.data
 'ritem-del'(el){const r=S.routines.find(x=>x.id===topSheet().rid);r.items.splice(+el.dataset.i,1);refresh();},
 rdup(){const d=topSheet(),r=S.routines.find(x=>x.id===d.rid),c=clone(r);c.id=uid();c.name=(r.name+' 2').slice(0,20);S.routines.splice(S.routines.indexOf(r)+1,0,c);closeSheet();refresh();say('Duplicated');},
 rdel(){const d=topSheet();if(!d.arm){d.arm=true;renderSheet(d);return;}S.routines=S.routines.filter(x=>x.id!==d.rid);if(S.nextId===d.rid)S.nextId=S.routines[0]?S.routines[0].id:null;if(U.pick===d.rid)U.pick=null;closeSheet();refresh();},
+dup(){openSheet({type:'dup',full:true,f:S.dup?null:dupDraft()});},
+'dup-back'(){while(sheets.length)closeSheet();A.resume();},
+'dup-day'(el){const d=topSheet(),f=d.f,v=+el.dataset.v,i=f.days.indexOf(v);if(i<0&&f.days.length>2){say('Three days · take one off first');return;}if(i>=0)f.days.splice(i,1);else f.days.push(v);
+  if(f.days.length&&!f.lock)f.start=f.set?dayOn(f.days,f.start):dupFirst(f.days);Snd.tick(i>=0?-1:1);renderSheet(d);},
+'dup-date'(el){const d=topSheet(),f=d.f,to=+el.dataset.d>0?dayOn(f.days,dadd(f.start,1)):dupPrev(f.days,f.start);if(to<dk(Date.now()))return;f.start=to;f.set=true;Snd.tick(+el.dataset.d);renderSheet(d);},
+'dup-num'(el){const d=topSheet(),f=d.f,k=el.dataset.f,base=k==='base';openSheet({type:'pad',label:base?'Est. 1RM':'Goal',ja:base?'いまの推定MAX（kg）':'8週間後の目標（kg）',unit:'KG',str:fw(f[k]),fresh:true,decimal:true,step:2.5,
+  onOk:v=>{if(v>0){f[k]=Math.max(20,Math.min(500,round2(v)));if(!base)f.own=true;else if(!f.own)f.goal=dupGoal(f.base);}renderSheet(d);}});},
+'dup-rest'(el){const d=topSheet();d.f.rest=+el.dataset.v;Snd.tick(1);renderSheet(d);},
+'dup-save'(){if(dupHeld()||dayTurn())return;const d=topSheet(),f=d.f,q=dupNow();if(!f||f.days.length!==3||(f.neu&&q&&!q.over))return;const days=[...f.days].sort((a,b)=>a-b);
+  if(f.neu){S.dup={id:uid(),start:f.start,days,base:f.base,base0:f.base,goal:f.goal,rest:f.rest,move:null,paused:null,pick:null};while(sheets.length)closeSheet();U.tab='home';U.rot=null;U.turn=true;save();renderAll(false);Snd.chime();say(f.start===dk(Date.now())?'Program starts today':`Program starts ${dateLong(dts(f.start))}`);return;}
+  /* the estimate it began with stays what it was once the first day is in the log */
+  const p=S.dup,lock=!!q.last,moved=String(days)!==String(p.days)||(!lock&&f.start!==p.start);Object.assign(p,{days,base:f.base,goal:f.goal,rest:f.rest});if(!lock)Object.assign(p,{start:f.start,base0:f.base});if(moved)p.move=null;d.f=null;refresh();say('Plan updated');},
+'dup-edit'(){if(dupHeld())return;const d=topSheet();dupOpen(d,dupDraft(S.dup));},
+'dup-new'(){if(dupHeld())return;const d=topSheet(),q=dupNow(),x=dupPart(q&&q.log.get(DUP_N-1),DUP_N-1),f=dupDraft();f.base=Math.max(20,x&&dupBest(x)||S.dup.base);f.goal=dupGoal(f.base);f.rest=S.dup.rest;f.days=[...S.dup.days];f.start=dupFirst(f.days);dupOpen(d,f);},
+'dup-move'(el){if(dupHeld())return;const d=topSheet(),q=dupNow();if(!q||q.over)return;const to=dadd(q.due<q.today?q.today:q.due,+el.dataset.d);if(to<q.today||to<=q.last)return;S.dup.move={n:q.n,d:to};d.near='';Snd.tick(+el.dataset.d);refresh();},
+'dup-mode'(el){if(dayTurn())return;const t=todayOf(curRoutine());if(S.active||!t.modes.includes(el.dataset.m)||t.mode===el.dataset.m)return;S.dup.pick={k:t.q.today,m:el.dataset.m};U.flip=true;Snd.tick(1);save();renderMain(true);},
+/* a session begun before its day, straight after the last one, asks once more */
+'dup-start'(el){const d=topSheet(),q=dupNow();if(!q||q.over)return;if(S.active){say('Finish the current workout first');return;}
+  const gap=q.last?Math.round((dts(q.today)-dts(q.last))/DAY):9;if(gap<2&&q.due>q.today&&!d.near){d.near=gap>0?'yesterday':'today';renderSheet(d);return;}
+  const rc=el.getBoundingClientRect();S.active=dupSession(q);while(sheets.length)closeSheet();U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(S.active.color),speed:480});refresh();},
+'dup-pause'(){if(dupHeld())return;const q=dupNow(),p=S.dup;if(!p)return;if(p.paused){p.paused=null;if(!q.over&&q.due<q.today)p.move={n:q.n,d:dayOn(p.days,q.today)};say('Program resumed');}else{p.paused=dk(Date.now());say('Program paused');}refresh();const b=topSheet()&&topSheet().el.querySelector('.sheet-body');if(b)b.scrollTop=0;},
+'dup-end'(){if(dupHeld())return;const d=topSheet();if(!d.arm){d.arm=true;renderSheet(d);return;}S.dup=null;closeSheet();U.rot=null;refresh();say('Program ended');},
+'dup-count'(el){const s=S.sessions.find(s=>s.id===el.dataset.id),x=dupPart(s);if(!x)return;x.dup.ok=+el.dataset.v;x.dup.man=dupSets(x);Snd.tick(1);touch(s);const b=$('#sum-dup');if(b&&U.summary===s.id)b.innerHTML=dupSess(s);renderMain(true);sheets.forEach(renderSheet);},
 tpl(){openSheet({type:'tpl',full:true,view:null});},
 'tpl-view'(el){const d=topSheet();d.view=el.dataset.id||null;d.arm=false;renderSheet(d);const b=d.el.querySelector('.sheet-body');if(b)b.scrollTop=0;},
 'tpl-one'(el){const d=topSheet(),t=[...TEMPLATES,...S.templates].find(x=>x.id===d.view);if(!t)return;const r=Object.assign(clone(t.routines[+el.dataset.i]),{id:uid()});S.routines.push(r);if(S.routines.length===1)S.nextId=r.id;refresh();say('Added to rotation');},
@@ -2457,13 +2739,15 @@ function validateBackup(s){
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
   const num=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
   const set=t=>obj(t)&&num(t.w)&&num(t.r);
+  const tag=d=>d==null||(obj(d)&&typeof d.id==='string'&&Number.isInteger(d.n)&&d.n>=0&&d.n<DUP_N&&['rest','est','goal','ok','rep','man'].every(k=>d[k]==null||num(d[k]))&&(d.tries==null||(Array.isArray(d.tries)&&d.tries.every(num))));
   const plan=x=>obj(x)&&typeof x.ex==='string'&&Number.isInteger(x.sets)&&x.sets>=0&&num(x.reps)&&(x.weight==null||num(x.weight))&&(!x.alternate||plan(x.alternate));
   if(!valid(s)||!s.routines.every(r=>obj(r)&&typeof r.id==='string'&&typeof r.name==='string'&&Array.isArray(r.items)&&r.items.every(plan))||
-    !s.sessions.every(r=>obj(r)&&typeof r.id==='string'&&num(r.start)&&num(r.end)&&Array.isArray(r.items)&&r.items.every(x=>obj(x)&&typeof x.ex==='string'&&Array.isArray(x.sets)&&x.sets.every(set))))throw Error('Invalid backup records');
+    !s.sessions.every(r=>obj(r)&&typeof r.id==='string'&&num(r.start)&&num(r.end)&&Array.isArray(r.items)&&r.items.every(x=>obj(x)&&typeof x.ex==='string'&&Array.isArray(x.sets)&&x.sets.every(set)&&tag(x.dup))))throw Error('Invalid backup records');
   for(const k of ['custom','deleted','fav','rests','breaks','templates'])if(s[k]!=null&&!Array.isArray(s[k]))throw Error('Invalid backup list');
   for(const k of ['settings','goals','maxes','exerciseSettings'])if(s[k]!=null&&!obj(s[k]))throw Error('Invalid backup settings');
   if(s.exerciseSettings&&!Object.values(s.exerciseSettings).every(v=>obj(v)&&(v.step==null||(num(v.step)&&v.step>0))&&(v.rest==null||(num(v.rest)&&v.rest<=600))))throw Error('Invalid exercise settings');
   if(s.maxes&&!Object.values(s.maxes).every(a=>Array.isArray(a)&&a.every(obj)))throw Error('Invalid MAX records');
+  if(s.dup!=null&&!dupOk(s.dup))throw Error('Invalid program');
   return s;
 }
 document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();
@@ -2476,6 +2760,7 @@ document.addEventListener('change',e=>{if(e.target.id!=='imp')return;const f=e.t
 let sw=null;
 $('#w-inner').addEventListener('touchstart',e=>{const t=e.touches[0];sw=e.target.closest('.stepper,.barbell,.rpe,.rail')?null:{x:t.clientX,y:t.clientY};},{passive:true});
 $('#w-inner').addEventListener('touchend',e=>{if(!sw||!S.active)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;sw=null;if(Math.abs(dx)<70||Math.abs(dy)>40)return;const a=S.active,n=a.cur+(dx<0?1:-1);if(n<0||n>=a.items.length)return;U.edit=null;a.cur=n;U.swap=true;refresh();},{passive:true});
+$('#workout').addEventListener('scroll',e=>{const t=e.target;if(!t.classList||!t.classList.contains('trk'))return;const w=t.querySelector('button').getBoundingClientRect().width;if(w)U.trk={k:t.dataset.k,i:t.dataset.i=Math.max(0,Math.min(6,Math.round(t.scrollLeft/w)))};},{passive:true,capture:true});
 let hs=null;
 $('#view').addEventListener('touchstart',e=>{const t=e.touches[0];hs=e.target.closest('.hero,.tl')&&!e.target.closest('.alt-seg')&&U.tab==='home'?{x:t.clientX,y:t.clientY}:null;},{passive:true});
 $('#view').addEventListener('touchmove',e=>{if(!hs)return;const t=e.touches[0];if(Math.abs(t.clientY-hs.y)<30)Plate.lean(t.clientX-hs.x);},{passive:true});
@@ -2500,9 +2785,10 @@ document.addEventListener('pointerdown',e=>{
   hd.addEventListener('pointermove',mv);hd.addEventListener('pointerup',up);hd.addEventListener('pointercancel',up);
 });
 
-setInterval(tick,500);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();if(S.active&&U.workoutOpen)wake();}});
-window.addEventListener('resize',()=>{fit();restSize();FX.resize();Plate.redraw();});
+setInterval(()=>{tick();if(!document.hidden)dayTurn();},500);
+window.addEventListener('pageshow',()=>dayTurn());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){dayTurn();tick();if(S.active&&U.workoutOpen)wake();}});
+window.addEventListener('resize',()=>{fit();restSize();rpeSeat();FX.resize();Plate.redraw();});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
 applyFx();
 renderAll(false);

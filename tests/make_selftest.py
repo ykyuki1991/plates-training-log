@@ -183,6 +183,60 @@ await step('home alignment with main lift selector',async()=>{
   const dims=[];for(const id of ['r1','r2','r3','r4']){await tap('[data-a="pick"][data-id="'+id+'"]',400);dims.push([q('.hero').getBoundingClientRect().height,q('.hero-go').getBoundingClientRect().y,q('.hero-name').getBoundingClientRect().bottom]);}
   ok('layout: title and START stay in place',dims.every(d=>d.every((v,i)=>Math.abs(v-dims[0][i])<1)),JSON.stringify(dims));
 });
+await step('8-week bench program',async()=>{
+  const before=st(),rotation=before.nextId,routines=JSON.stringify(before.routines);
+  await tap('[data-tab="menus"]');await tap('[data-a="tpl"]',450);await tap(top+'[data-a="dup"]',450);
+  ok('DUP: 8 by 3 sessions including MAX', $$(top+'.pgm .ce').length===24&&q(top+'[data-n="23"]').textContent.includes('MAX'));
+  // Make today's date eligible regardless of the weekday the self-test runs on.
+  const day=new Date().getDay();
+  if(![0,2,4].includes(day)){
+    await tap(top+'[data-a="dup-day"][data-v="4"]',100);await tap(top+'[data-a="dup-day"][data-v="'+day+'"]',100);
+  }
+  for(let i=0;i<3;i++){
+    const prev=q(top+'[data-a="dup-date"][data-d="-1"]');
+    if(!prev||prev.disabled)break;
+    await tap(prev,100);
+  }
+  await tap(top+'[data-a="dup-save"]',600);
+  const p=st().dup;
+  ok('DUP: preset 125 / 130 kg and 5 minute alert',p&&p.base===125&&p.goal===130&&p.rest===300);
+  await tap('[data-a="pick"][data-id="r1"]',400);
+  ok('DUP: today shows the first session',!!q('.tl .dp')&&!!q('[data-a="dup-mode"][data-m="solo"]'));
+  await tap('[data-a="dup-mode"][data-m="solo"]',350);await tap('[data-a="start"]',600);
+  const a=st().active,x=a.items[0];
+  ok('DUP: bench only comes loaded',a.items.length===1&&x.ex==='bench'&&x.sets.length===2&&x.sets.every(t=>t.w===85&&t.r===8));
+  const trk=q('#workout .rpe .trk');
+  ok('DUP: 5 to 10 by halves',trk&&trk.querySelectorAll('button').length===11&&trk.scrollWidth>trk.clientWidth);
+  trk.scrollLeft=trk.scrollWidth;await wait(250);
+  await tap('#workout [data-a="rpe"][data-v="8.5"]');
+  await tap('#workout [data-a="done"]',750);
+  const first=st().active;
+  ok('DUP: RPE on the first set and 300s rest',first.items[0].sets[0].rpe===8.5&&!first.items[0].sets[1].rpe&&first.rest.signal===300);
+  ok('DUP: change waits for Apply',lw()[1]===85&&q('#rest-next [data-a="adj"]').textContent.includes('77.5'));
+  await tap('#rest-next [data-a="adj"]');
+  ok('DUP: next set only',lw()[0]===85&&lw()[1]===77.5);
+  await tap('#rest-next [data-a="adj"]');
+  ok('DUP: undo returns to 85',lw()[1]===85);
+  await tap('#workout [data-a="rest-close"]',350);
+  await tap('#workout [data-a="rpe"][data-v="5.5"]');
+  await tap('#workout [data-a="done"]',550);
+  await tap('#workout [data-a="finish"]',1300);
+  const last=()=>st().sessions.find(s=>s.items.some(i=>i.dup&&i.dup.id===p.id));
+  ok('DUP: completed day saved once, with effort 5.5',last()?.items[0].dup.ok===1&&last().items[0].sets[1].rpe===5.5);
+  ok('DUP: rotation unchanged',st().nextId===rotation&&JSON.stringify(st().routines)===routines);
+  await tap('#summary [data-a="reopen"]',500);
+  ok('DUP: back to workout rolls back progress',!last()&&st().active.items[0].dup.n===0);
+  await tap('#workout [data-a="finish"]',1200);await tap('#summary [data-a="sum-close"]',600);
+  await tap('[data-tab="menus"]');await tap('#view [data-a="dup"]',500);
+  ok('DUP: one complete, second is next', $$(top+'.pgm .ce.done').length===1&&q(top+'.pgm .ce.cur')?.dataset.n==='1');
+  await tap(top+'[data-a="dup-pause"]');
+  ok('DUP: pause keeps progress',!!st().dup.paused&&!!last());
+  await tap(top+'[data-a="dup-pause"]');
+  await tap(top+'[data-a="dup-end"]');
+  ok('DUP: end is confirmed',!!st().dup);
+  await tap(top+'[data-a="dup-end"]',500);
+  ok('DUP: end keeps the log and original plans',!st().dup&&!!last()&&JSON.stringify(st().routines)===routines);
+});
 ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
 document.title='SELFTEST '+(fails?'FAIL':'PASS');
 const pre=document.createElement('pre');pre.id='selftest-out';pre.textContent=JSON.stringify({fails,results:R});document.body.appendChild(pre);

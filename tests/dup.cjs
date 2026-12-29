@@ -1,0 +1,791 @@
+// 8-week bench program. Run with ENGINE=webkit or ENGINE=chromium, using Playwright. BROWSER_PATH overrides the executable.
+// Everything is served in memory on a fresh origin. No personal history or clock changes on the device.
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {webkit, chromium} = require('playwright');
+
+// Independent expected weights, reps, set counts and RPE bounds for a 125 kg starting max.
+const weeks = [
+  [5,7, [85,8,2],   [92.5,6,2],  [97.5,4,2]],
+  [6,8, [85,8,3],   [92.5,6,3],  [97.5,4,3]],
+  [6,8, [87.5,8,3], [95,6,3],    [102.5,4,3]],
+  [7,9, [92.5,7,3], [97.5,5,3],  [105,3,3]],
+  [7,9, [95,7,3],   [102.5,5,3], [107.5,3,3]],
+  [8,10,[97.5,6,3], [105,4,3],   [112.5,2,3]],
+  [8,10,[100,6,3],  [107.5,4,3], [112.5,2,3]],
+  [6,8, [97.5,4,2], [102.5,3,2], null]
+];
+const days = weeks.flatMap(([lo,hi,...work],i) =>
+  work.map((set,j) => ({lo,hi,set,offset:i*7+j*2,label:'W'+(i+1)+'D'+(j+1)})));
+const ladder = [[20,10],[60,5],[80,3],[100,2],[115,1]];
+const attempts = [122.5,125,127.5,130,132.5,135];
+const date = (days=0) => new Date(Date.parse('2027-01-03T10:00:00+09:00')+days*86400000);
+const ymd = offset => date(offset).toISOString().slice(0,10);
+
+(async()=>{
+  const engine=process.env.ENGINE||'webkit';
+  const source=process.env.PLATES_SOURCE||path.join(__dirname,'../index.html');
+  const html=fs.readFileSync(source,'utf8')
+    .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g,'')
+    .replace(/\}\)\(\);\s*<\/script>\s*<\/body>/,
+      'window.TEST={get S(){return S},set S(v){S=norm(v)},A,U,LS,seed,renderAll,buildSession,buildItem,save,closeSheet,metaDoc,work,exStats,maxOf,validateBackup,dupNow,dupAhead,dupItem,dupStep,dupAdvice,buildToday,todayOf,dupSession,dayAfter,dk};})();</script></body>');
+  assert.ok(html.includes('window.TEST='));
+  const opt={headless:true};
+  if(process.env.BROWSER_PATH) opt.executablePath=process.env.BROWSER_PATH;
+  else if(engine==='chromium'&&process.platform==='darwin') opt.channel='chrome';
+  else if(engine==='webkit'&&process.platform==='darwin'&&!fs.existsSync(webkit.executablePath())){
+    const local=path.join(require('node:os').homedir(),'Library/Caches/ms-playwright/webkit-2359/pw_run.sh');
+    if(fs.existsSync(local))opt.executablePath=local;
+  }
+  const browser=await (engine==='webkit'?webkit:chromium).launch(opt);
+  const errors=[],results=[];
+  const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Asia/Tokyo',isMobile:true,hasTouch:true,acceptDownloads:true});
+  const p=await ctx.newPage();
+  p.setDefaultTimeout(4000);
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route('**/*',r=>r.request().url()==='http://plates.test/'?r.fulfill({contentType:'text/html',body:html}):r.abort());
+  const clock=offset=>p.clock.setFixedTime(date(offset));
+  const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(TEST.LS)));
+  const act=(a,extra='')=>'[data-a="'+a+'"]'+extra;
+  const top=()=>p.locator('.sheet-wrap.in .sheet').last();
+  const tap=(a,extra='')=>p.locator(act(a,extra)+':visible').last().tap();
+  const shot=async name=>{if(process.env.SHOTS){await p.waitForTimeout(620);await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')});}};
+  // For the full cycle use the real DOM handlers without waiting through each decorative animation.
+  const clicks=(...names)=>p.evaluate(list=>{
+    for(const a of list){
+      const candidates=[...document.querySelectorAll('[data-a="'+a+'"]')].filter(el=>!el.disabled&&el.getClientRects().length&&!el.closest('.sheet-wrap:not(.in)'));
+      if(!candidates.length)throw Error('Missing '+a+' on '+document.body.innerText.slice(-200));
+      candidates.at(-1).click();
+    }
+  },names);
+  const seed=async()=>p.evaluate(()=>{
+    const T=TEST;
+    localStorage.clear();
+    T.S=T.seed();
+    Object.assign(T.S.settings,{sound:0,fx:0,hint:1});
+    Object.assign(T.U,{tab:'home',boot:false,workoutOpen:false,summary:null,pick:null});
+    T.renderAll(false); T.save();
+  });
+  const run=async(name,fn)=>{
+    if(process.env.TEST_FILTER&&!name.includes(process.env.TEST_FILTER))return;
+    errors.length=0;
+    try{
+      await clock(0);
+      await p.goto('http://plates.test/',{waitUntil:'domcontentloaded'});
+      await seed();
+      await fn();
+      assert.deepEqual(errors,[]);
+      results.push({name,ok:true});
+    }catch(error){
+      const message=error.stack.split('\n').slice(0,9).join('\n').slice(0,650);
+      results.push({name,ok:false,error:message});
+      await shot('failed-'+results.length);
+    }
+    console.error(name,results.at(-1).ok,results.at(-1).error||'');
+    await p.evaluate(()=>localStorage.clear());
+  };
+  const snapshots={};
+  const cursor=()=>p.evaluate(()=>TEST.dupNow()?.n);
+  const home=()=>p.evaluate(()=>{TEST.U.tab='home';TEST.U.pick=null;TEST.renderAll(false);});
+  const closeRest=()=>p.evaluate(()=>{if(TEST.S.active?.rest)TEST.A['rest-close']();});
+  const finish=()=>p.evaluate(()=>TEST.A.finish());
+  const restoreState=async data=>p.evaluate(saved=>{
+    const T=TEST; T.S=saved;Object.assign(T.U,{tab:'home',boot:false,workoutOpen:false,summary:null,pick:null});T.renderAll(false);T.save();
+  },data);
+  const seedPlan=(args={})=>p.evaluate(o=>{
+    const T=TEST;
+    T.S.dup={id:'cycle',days:[0,2,4],base:125,base0:125,goal:130,start:'2027-01-03',rest:300,...o};
+    T.renderAll(false);T.save();
+  },args);
+  const snapshot=async i=>{
+    await clock(days[i].offset);
+    if(!snapshots[i]){
+      await seedPlan();
+      snapshots[i]=await p.evaluate(seq=>{
+        const {S,dupItem}=TEST;
+        seq.forEach(({offset},n)=>{
+          const item=dupItem(S.dup,n);
+          item.dup.ok=1;
+          const start=Date.parse('2027-01-03T10:00:00+09:00')+offset*86400000;
+          S.sessions.push({id:'dup-'+n,rid:'dup',kind:'dup',name:'BENCH PRESS',color:'red',start,end:start+60000,items:[item]});
+        });
+        return S;
+      },days.slice(0,i));
+    }
+    return snapshots[i];
+  };
+  const activate=async()=>{
+    await p.locator('[data-tab=menus]').tap();
+    await tap('tpl');
+    await top().locator(act('dup')).tap();
+    await top().locator(act('dup-save')).waitFor();
+    await shot('setup');
+    await top().locator(act('dup-save')).tap();
+    const s=await state();
+    assert.ok(s.dup);
+    assert.deepEqual([s.dup.base,s.dup.goal,s.dup.rest,s.dup.days,s.dup.start],[125,130,300,[0,2,4],ymd(0)]);
+    assert.equal(s.active,null);
+    await shot('today');
+  };
+  const solo=async()=>{
+    await p.evaluate(()=>{
+      const b=document.querySelector('[data-a="dup-mode"][data-m="solo"]');
+      if(!b)throw Error('Missing solo mode');
+      if(b.getAttribute('aria-pressed')!=='true')b.click();
+    });
+    await clicks('start');
+  };
+  const levels=()=>p.evaluate(()=>{
+    const row=[...document.querySelectorAll('#workout .rpe')].find(e=>e.offsetHeight);
+    if(!row)return [];
+    const {left,right}=(row.querySelector('.trk')||row).getBoundingClientRect();
+    return [...row.querySelectorAll('[data-a=rpe]')].filter(e=>{
+      const rect=e.getBoundingClientRect(),mid=rect.x+rect.width/2;
+      return mid>left&&mid<right;
+    }).map(e=>+e.dataset.v);
+  });
+  const choose=v=>p.evaluate(value=>{
+    const choice=[...document.querySelectorAll('#workout [data-a="rpe"]')].find(e=>+e.dataset.v===value&&e.offsetHeight);
+    if(!choice)throw Error('Missing effort '+value);
+    const track=choice.closest('.trk');
+    if(track){
+      const rc=choice.getBoundingClientRect(),tr=track.getBoundingClientRect();
+      if(rc.left<tr.left||rc.right>tr.right)track.scrollLeft+=rc.x+rc.width/2-tr.x-tr.width/2;
+    }
+    choice.click();
+  },v);
+  const adjustment=()=>p.evaluate(()=>document.querySelector('#rest-next [data-a=adj]')?.textContent||'');
+  const apply=()=>clicks('adj');
+  await run('Independent program table and every scheduled date including the final Thursday',async()=>{
+    await seedPlan();
+    const actual=await p.evaluate(()=>{
+      const T=TEST;
+      const steps=Array.from({length:24},(_,i)=>T.dupStep(i,125));
+      return {steps,ahead:T.dupAhead(T.dupNow()),final:T.dupItem(T.S.dup,23)};
+    });
+    assert.deepEqual(actual.ahead,days.map(d=>ymd(d.offset)));
+    for(const [i,{set,lo,hi,label}] of days.entries()){
+      const x=actual.steps[i];
+      assert.equal('W'+x.week+'D'+x.day,label);
+      if(set)assert.deepEqual([x.lo,x.hi,x.w,x.r,x.sets],[lo,hi,...set],label);
+      else assert.ok(x.max);
+    }
+    assert.deepEqual(actual.final.sets.filter(t=>t.wu).map(t=>[t.w,t.r]),ladder);
+    assert.deepEqual(actual.final.dup.tries,attempts);
+  });
+  await run('Different baseline, custom weekdays, rest override and the bar floor',async()=>{
+    await seedPlan({days:[1,3,5],rest:225,base:100,base0:100});
+    const old=await state();
+    assert.equal(await p.evaluate(()=>TEST.dupNow().now),false);
+    await clock(1);
+    const result=await p.evaluate(()=>{
+      const T=TEST;
+      return {days:T.dupAhead(T.dupNow()),sets:Array.from({length:23},(_,i)=>T.dupItem(T.S.dup,i).sets[0]),low:T.dupItem({...T.S.dup,base:20},23)};
+    });
+    assert.deepEqual(result.days,days.map(d=>ymd(1+d.offset)));
+    for(const [i,{w,r}] of result.sets.entries()){
+      const [weight,reps]=days[i].set;
+      assert.deepEqual([w,r],[Math.round(weight*100/125/2.5)*2.5,reps]);
+    }
+    assert.ok(result.low.sets.every(t=>t.w>=20));
+    await home();await clicks('start','done');
+    const s=await state();
+    assert.equal(s.active.rest.signal,225);
+    assert.deepEqual(s.settings,old.settings);
+    assert.deepEqual(s.exerciseSettings,old.exerciseSettings);
+  });
+  await run('A missed week never consumes a workout, and a make-up session has a rest day',async()=>{
+    await seedPlan();
+    await clock(15); // Monday, two weeks later
+    await home();
+    assert.equal(await cursor(),0);
+    await clicks('start','done');await closeRest();
+    assert.equal(await cursor(),0);
+    await clicks('done');await finish();
+    assert.equal(await cursor(),1);
+    assert.equal(await p.evaluate(()=>TEST.dupNow().due),ymd(18));
+    await clock(16);
+    assert.equal(await p.evaluate(()=>TEST.dupNow().now),false);
+    await clock(18);
+    assert.equal(await p.evaluate(()=>TEST.dupNow().now),true);
+  });
+  await run('RPE table uses the actual completed weight and ignores warm-ups and unlogged effort',async()=>{
+    await seedPlan();
+    const out=await p.evaluate(()=>{
+      const {S,dupItem,dupAdvice}=TEST;
+      return [5,5.5,6,6.5,7,7.5,8,8.5,9,9.5,10,null].map(v=>{
+        const x=dupItem(S.dup,8);
+        const [a,b]=x.sets;
+        a.done=true;a.rpe=v;
+        const first=dupAdvice(x,1)?.to??b.w;
+        a.w=100;
+        const altered=dupAdvice(x,1)?.to??b.w;
+        a.wu=1;
+        return [first,altered,dupAdvice(x,1)];
+      });
+    });
+    assert.deepEqual(out.map(x=>x[0]),[107.5,105,102.5,102.5,102.5,102.5,102.5,100,97.5,95,92.5,102.5]);
+    assert.equal(out[9][1],92.5);
+    assert.ok(out.every(x=>x[2]===null));
+  });
+  await run('No cursor advance on a partial workout, only warm-ups or discard',async()=>{
+    await seedPlan();
+    await clicks('start','done');await finish();
+    assert.equal(await cursor(),0);
+    assert.equal((await state()).sessions[0].items[0].dup.ok,0);
+    await clicks('reopen');await clicks('done');await finish();
+    assert.equal(await cursor(),1);
+    await clicks('reopen');
+    assert.equal(await cursor(),0);
+    await p.evaluate(()=>TEST.A.discard());
+    assert.equal(await cursor(),0);
+    await home(); await clicks('start','warmup','done');await finish();
+    assert.equal(await cursor(),0);
+  });
+  await run('DUP lifts count for stats but never replace the prior standard bench prescription',async()=>{
+    await p.evaluate(()=>{
+      const T=TEST;
+      T.S.sessions=[{id:'old',rid:'r1',name:'CHEST',start:1,end:2,color:'red',items:[{ex:'bench',sets:[{w:77.5,r:6}]}]}];
+      T.save();
+    });
+    await seedPlan();
+    await clicks('start','done');await closeRest();await clicks('done');await finish();
+    const result=await p.evaluate(()=>({normal:TEST.buildItem('bench',2,5).sets.map(t=>t.w),stats:TEST.exStats().find(x=>x.ex==='bench').pts.length}));
+    assert.deepEqual(result,{normal:[77.5,77.5],stats:2});
+  });
+  await run('All 24 dates, weights, reps, set counts, target RPEs and final MAX ladder',async()=>{
+    const old=await state();
+    await activate();
+    for(const [i,d] of days.entries()){
+      await clock(d.offset);
+      await home();
+      assert.equal(await cursor(),i,d.label+' cursor');
+      if(i===8 || i===23) snapshots[i]=await state();
+      await solo();
+      const before=await state(),a=before.active,x=a.items[0];
+      assert.equal(a.items.length,1,d.label);
+      assert.equal(x.ex,'bench');
+      if(d.set){
+        const [w,r,n]=d.set;
+        assert.deepEqual(x.sets.filter(t=>!t.wu).map(t=>[t.w,t.r]),Array(n).fill([w,r]),d.label);
+        assert.deepEqual(await levels(),[d.lo,d.lo+.5,d.lo+1,d.lo+1.5,d.hi],d.label+' RPE');
+        assert.equal(await p.locator('#workout [data-a=sug]').count(),0);
+        for(let j=0;j<n;j++){
+          await choose(d.hi);
+          await clicks('done');
+          if(j<n-1){
+            const resting=await state();
+            assert.equal(resting.active.rest.signal,300,d.label+' rest');
+            assert.equal(resting.active.items[0].sets[j+1].rpe,undefined);
+            assert.equal(resting.active.items[0].sets[j+1].w,w);
+            await closeRest();
+          }
+        }
+      }else{
+        assert.equal(a.kind,'max');
+        assert.deepEqual(x.sets.filter(t=>t.wu).map(t=>[t.w,t.r]),ladder);
+        for(const _ of ladder){await clicks('done');await closeRest();}
+        for(const [j,w] of attempts.entries()){
+          if(j)await clicks('attempt');
+          const next=(await state()).active.items[0].sets.find(t=>!t.done&&!t.skip);
+          assert.ok(next.at);assert.deepEqual([next.w,next.r],[w,1]);
+          await clicks(j===attempts.length-1?'miss':'done');
+          await closeRest();
+        }
+      }
+      await finish();
+      const after=await state();
+      assert.equal(after.nextId,old.nextId,d.label+' separate training does not rotate');
+      assert.deepEqual(after.routines,old.routines,d.label+' original plans');
+      assert.equal(after.sessions.length,i+1);
+      assert.equal(await cursor(),i+1,d.label+' recorded');
+      assert.equal(after.active,null);
+      if(i===0){
+        await clicks('reopen');
+        assert.equal(await cursor(),0);
+        assert.equal((await state()).sessions.length,0);
+        await finish();
+        assert.equal(await cursor(),1);
+      }
+      if(i===23){
+        assert.equal(after.maxes.bench.at(-1).w,132.5);
+        assert.deepEqual(after.sessions.at(-1).items[0].miss,[135]);
+        const text=await p.locator('#summary').innerText();
+        for(const s of ['125','132.5','7.5','130'])assert.ok(text.includes(s),text);
+        await shot('max-result');
+        await clicks('reopen');
+        assert.equal(await cursor(),23);
+        assert.ok(!(await state()).maxes.bench?.length);
+        await finish();
+        assert.equal(await cursor(),24);
+        assert.equal((await state()).maxes.bench.length,1);
+      }
+      await clicks('sum-close');
+    }
+    await clicks('start');
+    const active=(await state()).active;
+    assert.deepEqual(active.items.map(i=>i.ex),old.routines[0].items.map(i=>i.ex));
+    assert.deepEqual(await levels(),[8,8.5,9,9.5,10]);
+  });
+  await run('RPE on the set just logged, optional adjustment of only the next work set',async()=>{
+    const third=await snapshot(8);
+    for(const [rpe,kg] of [[5,107.5],[5.5,105],[6,102.5],[6.5,102.5],[7,102.5],[7.5,102.5],[8,102.5],[8.5,100],[9,97.5],[9.5,95],[10,92.5],[null,102.5]]){
+      await restoreState(third);
+      await clicks('start');
+      const weights=async()=>(await state()).active.items[0].sets.map(t=>t.w);
+      assert.deepEqual(await weights(),[102.5,102.5,102.5]);
+      if(rpe!=null)await choose(rpe);
+      assert.equal((await state()).active.cur,0);
+      assert.equal((await state()).active.items[0].sets[0].rpe,rpe??undefined);
+      if(rpe===9.5)await shot('rpe-high');
+      await clicks('done');
+      assert.deepEqual(await weights(),[102.5,102.5,102.5]);
+      const t=(await state()).active.items[0].sets;
+      assert.equal(t[0].rpe,rpe??undefined);
+      assert.equal(t[1].rpe,undefined);
+      assert.ok(t[0].done);
+      if(kg!==102.5){
+        const row=await adjustment();
+        assert.ok(row.includes(String(kg)),rpe+' -> '+row);
+        if(rpe===9.5)await shot('rpe-proposal');
+        await apply();
+        assert.deepEqual(await weights(),[102.5,kg,102.5]);
+        await apply();
+        assert.deepEqual(await weights(),[102.5,102.5,102.5]);
+        await apply();
+        await closeRest();
+        await clicks('done');
+        assert.deepEqual(await weights(),[102.5,kg,102.5]);
+      }else assert.equal(await adjustment(),'');
+      await p.evaluate(()=>TEST.A.discard());
+    }
+  });
+  await run('Chest replaces bench once, other days prepend it, non-bench work and original plans stay intact',async()=>{
+    const original=await state();
+    await activate();
+    for(const [i,r] of original.routines.entries()){
+      await p.evaluate(id=>{TEST.U.pick=id;TEST.U.tab='home';TEST.renderAll(false);},r.id);
+      const expected=['bench',...r.items.map(x=>x.ex).filter(ex=>ex!=='bench')];
+      await clicks('start');
+      const a=(await state()).active;
+      assert.equal(a.rid,r.id);
+      assert.deepEqual(a.items.map(x=>x.ex),expected);
+      assert.deepEqual(a.items[0].sets.map(t=>[t.w,t.r]),[[85,8],[85,8]]);
+      assert.deepEqual((await state()).routines,original.routines);
+      await p.evaluate(()=>TEST.A.discard());
+      assert.equal(await cursor(),0);
+    }
+    await p.evaluate(()=>{TEST.U.pick='r2';TEST.renderAll(false);});
+    await clicks('start');
+    await clicks('done');await closeRest();await clicks('done');await closeRest();
+    await clicks('next-ex');
+    assert.deepEqual(await levels(),[8,8.5,9,9.5,10]);
+    await clicks('done');await closeRest();
+    await finish();
+    const after=await state();
+    assert.equal(after.nextId,'r3');
+    assert.equal(await cursor(),1);
+    await clicks('sum-close');
+    await clock(1); await home();
+    await p.evaluate(()=>{TEST.U.pick='r1';TEST.renderAll(false);});
+    await clicks('start');
+    assert.deepEqual((await state()).active.items.map(x=>x.ex),original.routines[0].items.filter(i=>i.ex!=='bench').map(i=>i.ex));
+    await p.evaluate(()=>TEST.A.discard());
+    assert.equal(await cursor(),1);
+  });
+  await run('A saved workout survives app reload and a completed program day survives a real backup and restore',async()=>{
+    await activate();
+    await clicks('start');
+    await choose(6.5);
+    await clicks('done');
+    const logged=await state();
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.locator('#workout.open').waitFor();
+    const resumed=await state();
+    assert.equal(resumed.active.id,logged.active.id);
+    assert.equal(resumed.active.items[0].sets[0].rpe,6.5);
+    assert.equal(resumed.active.rest.signal,300);
+    assert.equal(await cursor(),0);
+    await closeRest();
+    await clicks('done');
+    await finish();
+    await clicks('sum-close');
+    const saved=await state();
+    assert.equal(await cursor(),1);
+    await p.evaluate(()=>TEST.A.settings());
+    const download=p.waitForEvent('download');
+    await tap('export');
+    const file=await download;
+    const bytes=fs.readFileSync(await file.path());
+    const data=JSON.parse(bytes);
+    assert.deepEqual(data.sessions,saved.sessions);
+    assert.deepEqual(await p.evaluate(()=>TEST.metaDoc().dup),saved.dup);
+    assert.deepEqual(data.dup,saved.dup);
+    await p.reload({waitUntil:'domcontentloaded'});
+    await seed();
+    await p.evaluate(()=>TEST.A.settings());
+    await p.locator('#imp').setInputFiles({name:'roundtrip.json',mimeType:'application/json',buffer:bytes});
+    await p.waitForFunction(()=>TEST.S.sessions.length===1);
+    const restored=await state();
+    assert.equal(await cursor(),1);
+    assert.deepEqual(restored.dup,saved.dup);
+    assert.deepEqual(restored.routines,saved.routines);
+    assert.deepEqual(restored.sessions[0].items,saved.sessions[0].items);
+    await clock(2); await home();
+    await clicks('start');
+    assert.deepEqual((await state()).active.items[0].sets.map(t=>[t.w,t.r]),[[92.5,6],[92.5,6]]);
+  });
+  await run('Final day can end after one success or only a miss, without inventing a tested max',async()=>{
+    const final=await snapshot(23);
+    for(const action of ['miss','done']){
+      await restoreState(final);
+      await clicks('start');
+      assert.equal((await state()).active.kind,'max');
+      for(const _ of ladder)await clicks('skip');
+      await clicks(action);await closeRest();
+      await clicks('end');
+      const s=await state();
+      assert.equal(s.active,null);
+      assert.equal(await cursor(),24);
+      if(action==='miss'){
+        assert.deepEqual(s.sessions.at(-1).items[0].miss,[122.5]);
+        assert.ok(!s.maxes.bench?.length);
+      }else{
+        assert.equal(s.maxes.bench.at(-1).w,122.5);
+      }
+      assert.equal(s.nextId,final.nextId);
+      assert.doesNotMatch(await p.locator('#summary').innerText(),/undefined|NaN/);
+      await clicks('sum-close');
+    }
+  });
+  await run('RPE disabled and rest alerts disabled are respected independently',async()=>{
+    await seedPlan({rest:0});
+    await p.evaluate(()=>{TEST.S.settings.rpe=0;TEST.save();});
+    await clicks('start');
+    assert.equal(await p.locator('#workout .rpe').count(),0);
+    await clicks('done');
+    assert.equal((await state()).active.rest.signal,0);
+    assert.equal(await p.locator('#rest-next .rpe, #workout [data-a=adj]').count(),0);
+    await closeRest();
+    await clicks('done');await finish();
+    assert.equal(await cursor(),1);
+    assert.equal((await state()).settings.rpe,0);
+  });
+  await run('Corrupt schedules and invalid program day indices cannot replace a working backup',async()=>{
+    await seedPlan();
+    await clicks('start','done');await closeRest();await clicks('done');await finish();
+    const saved=await state();
+    for(const patch of [{days:[1,1,4]},{days:[0,1,7]},{days:[]},{base:0},{rest:999},{start:'2027-02-29'},{move:{n:0,d:'today'}}]){
+      const data={...saved,dup:{...saved.dup,...patch}};
+      assert.equal(await p.evaluate(x=>{try{TEST.validateBackup(x);return false;}catch{return true;}},data),true);
+    }
+    saved.sessions[0].items[0].dup.n=24;
+    assert.equal(await p.evaluate(x=>{try{TEST.validateBackup(x);return false;}catch{return true;}},saved),true);
+    assert.equal(await cursor(),1);
+  });
+  await run('Calendar changes are reflected when an iPhone wakes the next day',async()=>{
+    await seedPlan({start:'2027-01-05'});
+    await p.evaluate(()=>{TEST.U.pick='r2';TEST.renderAll(false);});
+    const old=await p.locator('#view .tl').innerText();
+    assert.doesNotMatch(old,/BENCH PRESS/i);
+    await clock(2);
+    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await p.waitForFunction(()=>/BENCH PRESS/i.test(document.querySelector('#view .tl').innerText),null,{timeout:1500});
+    await clicks('start');
+    assert.equal((await state()).active.items[0].ex,'bench');
+  });
+  await run('Old inactive or paused plans do not affect any of the standard day presets',async()=>{
+    const base=await p.evaluate(()=>TEST.S.routines.map(r=>TEST.buildSession(r).items));
+    for(const opts of [{start:'2027-02-28'},{paused:ymd(0)}]){
+      await seedPlan(opts);
+      const next=await p.evaluate(()=>TEST.S.routines.map(r=>TEST.buildToday(r).items));
+      assert.deepEqual(next,base);
+    }
+  });
+  await run('Changing time zones or crossing daylight saving preserves local dates',async()=>{
+    const a=await browser.newContext({timezoneId:'America/New_York',isMobile:true,hasTouch:true});
+    try{
+      const page=await a.newPage();
+      await page.route('**/*',r=>r.request().url()==='http://plates.test/'?r.fulfill({body:html,contentType:'text/html'}):r.abort());
+      await page.clock.setFixedTime(new Date('2027-03-07T10:00:00-05:00'));
+      await page.goto('http://plates.test/',{waitUntil:'domcontentloaded'});
+      const actual=await page.evaluate(()=>{
+        TEST.S.dup={id:'dst',days:[0,2,4],base:125,base0:125,goal:130,start:'2027-03-07',rest:300};
+        return TEST.dupAhead(TEST.dupNow());
+      });
+      assert.deepEqual(actual,days.map(({offset})=>new Date(Date.parse('2027-03-07T12:00:00Z')+offset*86400000).toISOString().slice(0,10)));
+    }finally{await a.close();}
+  });
+  await run('Editing a completed DUP set can record RPE 5.5 and removing a work set reopens that date',async()=>{
+    await seedPlan();
+    await clicks('start','done');await closeRest();await clicks('done');await finish();
+    assert.equal(await cursor(),1);
+    await clicks('sum-close');
+    await p.evaluate(()=>{TEST.A.sess({dataset:{id:TEST.S.sessions[0].id}});TEST.A['se-edit']();});
+    const edit=(a,i)=>p.evaluate(([action,index])=>TEST.A[action]({dataset:{x:'0',i:String(index)}}),[a,i]);
+    await edit('se-rpe',0);await edit('se-rpe',0);
+    const rpe=(await state()).sessions[0].items[0].sets[0].rpe;
+    await edit('se-sdel',1);
+    await p.evaluate(()=>TEST.A['se-done']());
+    assert.deepEqual({rpe,next:await cursor()},{rpe:5.5,next:0});
+  });
+  await run('Program screen: reschedule, pause, reload, resume and end with confirmation',async()=>{
+    const original=await state();
+    await activate();
+    await p.locator('[data-tab="menus"]').tap();
+    await p.locator('#view [data-a="dup"]').tap();
+    const panel=()=>top().locator('.pgm .ce');
+    await panel().first().waitFor();
+    assert.equal(await panel().count(),24);
+    assert.equal(await top().locator('.ce.cur').getAttribute('data-n'),'0');
+    await shot('manage');
+    await tap('dup-move','[data-d="1"]');
+    assert.equal((await state()).dup.move.d,ymd(1));
+    assert.equal(await p.evaluate(()=>TEST.dupNow().now),false);
+    await tap('dup-pause');
+    assert.ok((await state()).dup.paused);
+    await clock(5);await p.reload({waitUntil:'domcontentloaded'});
+    await p.locator('[data-tab="menus"]').tap();
+    await p.locator('#view [data-a="dup"]').tap();
+    await tap('dup-pause');
+    assert.ok(!(await state()).dup.paused);
+    assert.equal(await cursor(),0);
+    assert.equal(await p.evaluate(()=>TEST.dupNow().due),ymd(7));
+    await tap('dup-edit');
+    await tap('dup-rest','[data-v="240"]');
+    await tap('dup-day','[data-v="0"]');
+    assert.equal(await top().locator(act('dup-save')).isDisabled(),true);
+    await tap('dup-day','[data-v="1"]');
+    await tap('dup-save');
+    const after=await state();
+    assert.equal(after.dup.rest,240);
+    assert.deepEqual(after.dup.days,[1,2,4]);
+    assert.equal(after.settings.rest,original.settings.rest);
+    await tap('dup-end');
+    assert.ok((await state()).dup);
+    await tap('dup-end');
+    const closed=await state();
+    assert.equal(closed.dup,null);
+    assert.deepEqual(closed.routines,original.routines);
+    assert.equal(closed.nextId,original.nextId);
+  });
+  await run('Starting a program while already lifting cannot overwrite or detach the active session',async()=>{
+    await seedPlan();await clicks('start','done');await closeRest();
+    const before=await state();
+    await p.evaluate(()=>{TEST.A.minimize();TEST.A.tab({dataset:{tab:'menus'}});});
+    await clicks('dup');
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const actionIfOffered=action=>p.evaluate(a=>{
+      const e=document.querySelector('.sheet-wrap.in:last-child [data-a="'+a+'"]');
+      if(e&&!e.disabled)e.click();
+    },action);
+    await actionIfOffered('dup-start');
+    assert.equal((await state()).active.id,before.active.id);
+    await actionIfOffered('dup-end');await actionIfOffered('dup-end');
+    const after=await state();
+    assert.equal(after.dup?.id,before.dup.id);
+    assert.deepEqual(after.active.items,before.active.items);
+  });
+  await run('Routine only is the untouched plan and never advances the bench cycle',async()=>{
+    await seedPlan();
+    const before=await state();
+    await tap('dup-mode','[data-m="off"]');
+    await tap('start');
+    const a=(await state()).active;
+    assert.equal(a.items[0].dup,undefined);
+    assert.deepEqual(a.items.map(x=>x.ex),before.routines[0].items.map(y=>y.ex));
+    assert.deepEqual(await levels(),[8,8.5,9,9.5,10]);
+    await clicks('done');await finish();
+    assert.equal(await cursor(),0);
+    assert.equal((await state()).nextId,'r2');
+  });
+  await run('A partial day can be counted by choice, retried and reopened without duplicate progress',async()=>{
+    await seedPlan();await solo();
+    await clicks('done');await finish();
+    assert.equal(await cursor(),0);
+    const count=v=>p.evaluate(v=>document.querySelector('#summary [data-a="dup-count"][data-v="'+v+'"]').click(),v);
+    await count(1);assert.equal(await cursor(),1);
+    await count(0);assert.equal(await cursor(),0);
+    await count(1);assert.equal(await cursor(),1);
+    await clicks('reopen');assert.equal(await cursor(),0);
+    await clicks('done');await finish();
+    assert.equal(await cursor(),1);
+    assert.equal((await state()).sessions.length,1);
+  });
+  const swipeRPE=direction=>p.evaluate(d=>{
+    const row=[...document.querySelectorAll('#workout .rpe')].find(e=>e.offsetWidth&&e.offsetHeight);
+    if(!row)throw new Error('no RPE row');
+    const box=row.getBoundingClientRect();
+    const origin=box.left+box.width/2,dy=box.top+box.height/2,child=row.querySelector('button:nth-of-type(3)')||row;
+    for(const [type,x] of [['touchstart',origin],['touchmove',origin+d*44],['touchend',origin+d*101]]){
+      const e=new Event(type,{bubbles:true,cancelable:true});
+      const touch={identifier:0,clientX:x,clientY:dy,pageX:x,pageY:dy,target:child};
+      Object.defineProperties(e,{touches:{value:type==='touchend'?[]:[touch]},changedTouches:{value:[touch]}});
+      child.dispatchEvent(e);
+    }
+  },direction);
+  await run('Mobile RPE rail scrolls without switching lifts, Apply is reachable and long press never submits',async()=>{
+    await seedPlan();
+    await tap('start');
+    const rail=p.locator('#workout .rpe .trk').first();
+    await rail.waitFor();
+    await p.waitForTimeout(450);
+    assert.deepEqual(await levels(),[5,5.5,6,6.5,7]);
+    const label=p.locator('#workout [data-a="rpe"][data-v="5.5"]').first();
+    const b=await label.boundingBox();
+    await p.mouse.move(b.x+b.width/2,b.y+b.height/2);
+    await p.mouse.down();
+    try{
+      await p.locator('#peek.on').waitFor({state:'attached'});
+      assert.match(await p.locator('#peek').textContent(),/5\.5.*回/);
+    } finally{await p.mouse.up();}
+    assert.equal((await state()).active.items[0].sets[0].rpe,undefined);
+    await swipeRPE(-1);
+    await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
+    await p.waitForTimeout(350);
+    assert.equal((await state()).active.cur,0);
+    assert.deepEqual(await levels(),[8,8.5,9,9.5,10]);
+    await tap('rpe','[data-v="8.5"]');
+    assert.equal((await state()).active.items[0].sets[0].rpe,8.5);
+    await tap('done');
+    await p.locator('#rest-next [data-a=adj]').waitFor();
+    await shot('rest-adjustment');
+    await tap('adj');
+    assert.deepEqual((await state()).active.items[0].sets.map(t=>t.w),[85,77.5]);
+    await tap('rest-close');
+    await p.locator('#w-inner .rail [data-a=undo]').first().tap();
+    const undone=(await state()).active.items[0].sets;
+    assert.equal(undone[0].done,false);
+    assert.equal(undone[1].w,85);
+    assert.equal(undone[0].rpe,8.5);
+  });
+  await run('Phone widths fit the established five marks, DONE and each program mode',async()=>{
+    try{
+      for(const [width,height] of [[320,693],[375,647],[390,844],[402,778],[430,932]]){
+        await p.setViewportSize({width,height});await seed();await seedPlan();
+        assert.equal(await p.locator('#view .dup-seg button').count(),3);
+        const modeWidths=await p.locator('#view .dup-seg button').evaluateAll(bs=>bs.map(b=>b.scrollWidth-b.clientWidth));
+        assert.ok(modeWidths.every(n=>n<=1),width+' '+modeWidths);
+        await clicks('start');
+        await p.waitForTimeout(400);
+        assert.deepEqual(await levels(),[5,5.5,6,6.5,7],String(width));
+        const info=await p.evaluate(()=>{
+          const done=document.querySelector('#workout [data-a="done"]').getBoundingClientRect();
+          const r=document.querySelector('#workout .rpe').getBoundingClientRect();
+          const body=document.querySelector('#workout .w-body');
+          return {horizontal:document.documentElement.scrollWidth-innerWidth,inner:body.scrollWidth-body.clientWidth,covered:r.bottom>done.top+1,cut:done.bottom>innerHeight+1};
+        });
+        assert.deepEqual(info,{horizontal:0,inner:0,covered:false,cut:false},String(width));
+        if(width===390||width===320)await shot('workout-'+width);
+        await p.evaluate(()=>TEST.A.discard());
+      }
+    }finally{await p.setViewportSize({width:390,height:844});}
+  });
+  await run('A manual decision about a partial day survives unrelated edits',async()=>{
+    await seedPlan();await solo();
+    await clicks('done');await finish();
+    await p.evaluate(()=>{
+      const b=document.querySelector('#summary [data-a="dup-count"][data-v="1"]');b.click();
+      TEST.A['sum-close']();
+      TEST.A.sess({dataset:{id:TEST.S.sessions[0].id}});
+      TEST.A['se-edit']();
+      TEST.A['se-rpe']({dataset:{x:'0',i:'0'}});
+      TEST.A['se-done']();
+    });
+    assert.equal(await cursor(),1);
+    await p.reload({waitUntil:'domcontentloaded'});
+    assert.equal(await cursor(),1);
+  });
+  await run('Changing a logged set to a warm-up and back updates the cursor both ways',async()=>{
+    await seedPlan();await solo();await clicks('done');await closeRest();await clicks('done');await finish();await clicks('sum-close');
+    const flip=()=>p.evaluate(()=>{
+      const T=TEST;
+      T.A.sess({dataset:{id:T.S.sessions[0].id}});
+      T.A['se-edit']();T.A['se-wu']({dataset:{x:'0',i:'0'}});T.A['se-done']();T.closeSheet();
+    });
+    await flip();assert.equal(await cursor(),0);
+    await flip();assert.equal(await cursor(),1);
+  });
+  await run('A missed MAX can be repeated without losing the miss, then counted again',async()=>{
+    const final=await snapshot(23);
+    await restoreState(final);await clicks('start');
+    for(const _ of ladder)await clicks('skip');
+    await clicks('miss');await closeRest();await clicks('end');
+    assert.equal(await cursor(),24);
+    const count=v=>p.evaluate(v=>document.querySelector('#summary [data-a="dup-count"][data-v="'+v+'"]').click(),v);
+    await count(0);
+    assert.equal(await cursor(),23);
+    assert.match(await p.locator('#summary').innerText(),/23\s*\/\s*24/);
+    const saved=await state();
+    assert.deepEqual(saved.sessions.at(-1).items[0].miss,[122.5]);
+    assert.ok(!saved.maxes.bench?.length);
+    await count(1);
+    assert.equal(await cursor(),24);
+  });
+  await run('MAX result shows the completed count, with the tested max and the original estimate',async()=>{
+    const final=await snapshot(23);
+    await restoreState(final);await clicks('start');
+    for(const _ of ladder)await clicks('skip');
+    await clicks('done');await closeRest();await clicks('end');
+    const result=await p.locator('#summary').innerText();
+    assert.match(result,/24\s*\/\s*24/);
+    assert.ok(result.includes('122.5')&&result.includes('125'));
+  });
+  await run('Start date, estimate, goal and bench timer are editable without replacing the rotation',async()=>{
+    const before=await state();
+    await p.locator('[data-tab="menus"]').tap();
+    await tap('tpl');
+    await top().locator(act('dup')).tap();
+    const number=async(field,value)=>{
+      await top().locator(act('dup-num','[data-f="'+field+'"]')).tap();
+      for(const k of String(value))await top().locator(act('pad-k','[data-k="'+k+'"]')).tap();
+      await top().locator(act('pad-ok')).tap();
+    };
+    await number('base',100);await number('goal',112.5);
+    await tap('dup-rest','[data-v="240"]');
+    await tap('dup-date','[data-d="1"]');
+    await tap('dup-save');
+    const saved=await state();
+    assert.deepEqual([saved.dup.base,saved.dup.base0,saved.dup.goal,saved.dup.rest,saved.dup.start],[100,100,112.5,240,ymd(2)]);
+    assert.deepEqual(saved.routines,before.routines);
+    assert.equal((await p.locator('#view .tl .dp').count()),0);
+    await p.locator('[data-tab="menus"]').tap();
+    await p.locator('#view [data-a=dup]').tap();
+    await tap('dup-start');
+    const a=(await state()).active;
+    assert.equal(a.items.length,1);
+    assert.deepEqual(a.items[0].sets.map(t=>[t.w,t.r]),[[67.5,8],[67.5,8]]);
+    await clicks('done');
+    assert.equal((await state()).active.rest.signal,240);
+    await closeRest();await clicks('done');await finish();
+    assert.equal((await state()).nextId,before.nextId);
+    await clicks('sum-close');
+    await p.locator('[data-tab="menus"]').tap();
+    await p.locator('#view [data-a=dup]').tap();
+    await tap('dup-edit');await number('base',105);await tap('dup-save');
+    const updated=await state();
+    assert.equal(updated.dup.base,105);
+    assert.equal(updated.dup.base0,100);
+    assert.equal(updated.sessions[0].items[0].sets[0].w,67.5);
+  });
+  await run('A new cycle has a fresh cursor and retains the prior MAX and 24 sessions',async()=>{
+    const final=await snapshot(23);
+    await restoreState(final);await clicks('start');
+    for(const _ of ladder)await clicks('skip');
+    await clicks('done');await closeRest();await clicks('end');await clicks('sum-close');
+    await p.locator('[data-tab="menus"]').tap();
+    await p.locator('#view [data-a=dup]').tap();
+    await tap('dup-new');await tap('dup-save');
+    const after=await state();
+    assert.notEqual(after.dup.id,final.dup.id);
+    assert.equal(await cursor(),0);
+    assert.equal(after.sessions.length,24);
+    assert.equal(after.maxes.bench.at(-1).w,122.5);
+    assert.equal(after.dup.base,122.5);
+  });
+  await browser.close();
+  console.log(JSON.stringify({engine,results},null,2));
+  if(!results.length||results.some(r=>!r.ok))process.exitCode=1;
+})().catch(e=>{console.error(e);process.exit(1);});

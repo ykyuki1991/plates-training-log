@@ -34,5 +34,35 @@ await run('Back online, a new build is shown at once and then kept for offline',
 await run('A signal too weak to answer falls back within seconds',async()=>{await up(port);mode='hang';const t=Date.now();await p.reload({waitUntil:'domcontentloaded'});await p.locator('#workout.open').waitFor({timeout:15000});const ms=Date.now()-t;assert(ms<7000,String(ms));return {ms};});
 await run('A server error shows the kept build and never replaces it',async()=>{mode='broken';await p.reload();assert.equal(await p.title(),'PLATES NEXT');await p.waitForTimeout(300);await down();await p.reload();assert.equal(await p.title(),'PLATES NEXT');});
 await run('Other caches on the same origin are left alone',async()=>{mode='ok';await up(port);await p.goto(url);const left=await p.evaluate(async()=>{await caches.open('someone-else');await caches.open('plates-offline-0');const r=await navigator.serviceWorker.getRegistration();await r.unregister();location.reload();}).catch(()=>{});await p.waitForTimeout(500);await ready().catch(()=>{});await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await p.waitForFunction(async()=>!(await caches.keys()).includes('plates-offline-0'),null,{timeout:20000});assert((await p.evaluate(()=>caches.keys())).includes('someone-else'));});
+await run('DUP: the program, effort and next working set survive an offline restart',async()=>{
+ // This server and browser profile are unique to this run. Start a fresh Sunday after the prior offline checks.
+ await p.evaluate(()=>localStorage.removeItem('plates-training-log.v1'));
+ await p.clock.setFixedTime(new Date(2027,0,3,12));
+ await p.reload({waitUntil:'domcontentloaded'});await ready();
+ const load=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('plates-training-log.v1')));
+ const click=s=>p.locator(s).last().click({timeout:6000});
+ await click('[data-tab=menus]');await click('[data-a=tpl]');
+ await click('.sheet-wrap.in [data-a=dup]');await click('.sheet-wrap.in [data-a=dup-save]');
+ await click('[data-a=dup-mode][data-m=solo]');await click('[data-a=start]');
+ await click('#workout [data-a=rpe][data-v="6.5"]');await click('#workout [data-a=done]');
+ const first=await load();assert(first.dup);assert.equal(first.active.rest.signal,300);
+ await down();
+ try{
+  await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('#workout.open').waitFor({timeout:10000});
+  const resumed=await load();
+  assert.equal(resumed.dup.id,first.dup.id);
+  assert.equal(resumed.active.id,first.active.id);
+  assert.deepEqual(resumed.active.items[0].sets.map(t=>[t.w,t.r,!!t.done,t.rpe||0]),[[85,8,true,6.5],[85,8,false,0]]);
+  if(await p.locator('[data-a=rest-close]:visible').count())await click('[data-a=rest-close]:visible');
+  await click('#workout [data-a=done]');await click('#workout [data-a=finish]');
+  const saved=await load();
+  assert.equal(saved.sessions.at(-1).items[0].dup.ok,1);
+  assert.equal(saved.nextId,first.nextId);
+  await p.reload({waitUntil:'domcontentloaded'});
+  await click('[data-tab=menus]');await click('#view [data-a=dup]');
+  await p.locator('.sheet-wrap.in .pgm .cur[data-n="1"]').waitFor({timeout:6000});
+ }finally{await up(port);}
+});
 console.log(JSON.stringify({engine,results},null,2));await c.close();await down().catch(()=>{});fs.rmSync(dir,{recursive:true,force:true});if(results.some(r=>!r.ok))process.exitCode=1;process.exit();
 })().catch(e=>{console.error(e);process.exit(1)});
