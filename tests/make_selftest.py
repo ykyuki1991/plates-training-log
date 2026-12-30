@@ -13,7 +13,7 @@ h=re.sub(r'<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>','',h)
 SEED=r'''function(){
   const day=864e5, now=Date.now();
   const mk=(id,rid,name,color,daysAgo,items)=>{const start=now-daysAgo*day-3*36e5;return {id,rid,name,color,start,end:start+ (52+Math.round(Math.random()*14))*6e4,at:start,items};};
-  const S={v:1,metaAt:1,nextId:'r1',active:null,custom:[],deleted:[],settings:{step:2.5,rest:120,hint:1},sessions:[],routines:null};
+  const S={v:1,metaAt:1,nextId:'r1',active:null,custom:[],deleted:[],settings:{step:2.5,rest:120,hint:1,sound:0},sessions:[],routines:null};
   const plan={r1:['胸','red',[['bench','ベンチプレス',72.5,8,4],['incline-db','インクラインダンベルプレス',26,10,3],['db-fly','ダンベルフライ',14,12,3],['dips','ディップス',0,10,3],['cable-cross','ケーブルクロスオーバー',15,15,3]]],
     r2:['背中','blue',[['deadlift','デッドリフト',110,5,3],['chinup','懸垂',0,8,3],['bent-row','ベントオーバーロウ',60,8,3],['lat-pull','ラットプルダウン',50,10,3],['seated-row','シーテッドロウ',45,12,3]]],
     r3:['肩と腕','yellow',[['ohp','オーバーヘッドプレス',40,8,4],['side-raise','サイドレイズ',8,15,4],['rear-raise','リアレイズ',6,15,3],['bb-curl','バーベルカール',30,10,3],['pushdown','プッシュダウン',25,12,3]]],
@@ -44,6 +44,7 @@ const closeTop=async()=>{await tap(top+'[data-a="sheet-close"]',450);};
 const lw=()=>{const s=st();const x=s.active.items[s.active.cur];return x.sets.map(t=>t.w);};
 const step=async(name,fn)=>{try{await fn();}catch(e){ok('STEP '+name,false,e&&e.message);}};
 await wait(2500);
+ok('speaker output disabled for self-test',st()?.settings.sound===0&&!window.AudioContext&&!window.webkitAudioContext);
 ok('seed loaded',!window.__seedErr&&st()&&st().sessions.length===15,window.__seedErr||(st()&&st().sessions.length));
 await step('library',async()=>{
   await tap('[data-tab="menus"]');await tap('[data-a="edit-routine"][data-id="r4"]',500);
@@ -187,16 +188,7 @@ await step('8-week bench program',async()=>{
   const before=st(),rotation=before.nextId,routines=JSON.stringify(before.routines);
   await tap('[data-tab="menus"]');await tap('[data-a="tpl"]',450);await tap(top+'[data-a="dup"]',450);
   ok('DUP: 8 by 3 sessions including MAX', $$(top+'.pgm .ce').length===24&&q(top+'[data-n="23"]').textContent.includes('MAX'));
-  // Make today's date eligible regardless of the weekday the self-test runs on.
-  const day=new Date().getDay();
-  if(![0,2,4].includes(day)){
-    await tap(top+'[data-a="dup-day"][data-v="4"]',100);await tap(top+'[data-a="dup-day"][data-v="'+day+'"]',100);
-  }
-  for(let i=0;i<3;i++){
-    const prev=q(top+'[data-a="dup-date"][data-d="-1"]');
-    if(!prev||prev.disabled)break;
-    await tap(prev,100);
-  }
+  // On any weekday, accept the initial start date with no calendar edits.
   await tap(top+'[data-a="dup-save"]',600);
   const p=st().dup;
   ok('DUP: preset 125 / 130 kg and 5 minute alert',p&&p.base===125&&p.goal===130&&p.rest===300);
@@ -204,8 +196,15 @@ await step('8-week bench program',async()=>{
   const today=()=>visible('#view [data-a="pick"]');
   const program=()=>visible('#view [data-sort="routines"] [data-a="edit-routine"]');
   // The earlier custom-day step also saved a fifth, dynamically named routine.
-  const custom=before.routines[4].id,all=['r1','r2','r3','r4',custom].join(','),live=['r2','r3','r4',custom].join(',');
-  ok('DUP: today omits chest and keeps the custom routine',today()===live,today());
+  const custom=before.routines[4].id,all=['r1','r2','r3','r4',custom].join(',');
+  ok('DUP: all four routine slots and the custom day remain available',today()===all,today());
+  await tap('[data-a="pick"][data-id="r1"]',400);
+  ok('DUP: chest contains only the next program bench',$$('#view .tl li').length===1&&/day 1/i.test(q('.tl .dp')?.textContent));
+  await tap('[data-a="start"]',500);
+  const chest=st().active;
+  ok('DUP: chest starts as chest with Day 1 loaded',chest.rid==='r1'&&chest.items.length===1&&chest.items[0].dup.n===0);
+  await tap('#workout [data-a="end"]',400);await tap(top+'[data-a="discard"]',400);
+  ok('DUP: discard consumes neither a turn nor a program day',st().nextId===rotation&&st().sessions.length===before.sessions.length);
   await tap('[data-a="pick"][data-id="r2"]',400);
   ok('DUP: today shows the first session',!!q('.tl .dp')&&!!q('[data-a="dup-mode"][data-m="solo"]'));
   await tap('[data-a="dup-mode"][data-m="solo"]',350);await tap('[data-a="start"]',600);
@@ -233,21 +232,26 @@ await step('8-week bench program',async()=>{
   await tap('#summary [data-a="reopen"]',500);
   ok('DUP: back to workout rolls back progress',!last()&&st().active.items[0].dup.n===0);
   await tap('#workout [data-a="finish"]',1200);await tap('#summary [data-a="sum-close"]',600);
-  ok('DUP: no regular chest between bench sessions',today()===live&&!q('#view [data-a="dup-mode"]'),today());
+  ok('DUP: same day does not add a second bench to back',today()===all&&!q('#view [data-a="dup-mode"]'),today());
+  await tap('[data-a="pick"][data-id="r1"]',400);
+  ok('DUP: chest now previews Day 2 only',$$('#view .tl li').length===1&&/day 2/i.test(q('.tl .dp')?.textContent));
+  await tap('[data-a="start"]',450);
+  ok('DUP: same-day chest needs confirmation, no new workout',!st().active&&/today/i.test(q(top+'[data-a="dup-start"]')?.textContent));
+  await closeTop();
   await tap('[data-tab="menus"]');
-  ok('DUP: Program matches Today',program()===live,program());
+  ok('DUP: Program matches Today',program()===all,program());
   await tap('#view [data-a="dup"]',500);
   ok('DUP: one complete, second is next', $$(top+'.pgm .ce.done').length===1&&q(top+'.pgm .ce.cur')?.dataset.n==='1');
   await tap(top+'[data-a="dup-pause"]');
   ok('DUP: pause keeps progress',!!st().dup.paused&&!!last());
-  ok('DUP: pause restores all routines',program()===all,program());
+  ok('DUP: pause retains all routines',program()===all,program());
   await tap(top+'[data-a="dup-pause"]');
-  ok('DUP: resume automatically holds chest again',program()===live,program());
+  ok('DUP: resume keeps chest in the rotation',program()===all,program());
   await tap(top+'[data-a="dup-end"]');
   ok('DUP: end is confirmed',!!st().dup);
   await tap(top+'[data-a="dup-end"]',500);
   ok('DUP: end keeps the log and original plans',!st().dup&&!!last()&&JSON.stringify(st().routines)===routines);
-  ok('DUP: end restores chest',program()===all,program());
+  ok('DUP: end keeps the original order',program()===all,program());
 });
 ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
 document.title='SELFTEST '+(fails?'FAIL':'PASS');
@@ -255,7 +259,8 @@ const pre=document.createElement('pre');pre.id='selftest-out';pre.textContent=JS
 })();
 '''
 i=h.index('<script>')
-h=h[:i]+pre+h[i:]
+silent="<script>for(const key of ['AudioContext','webkitAudioContext'])Object.defineProperty(window,key,{value:undefined});</script>"
+h=h[:i]+silent+pre+h[i:]
 j=h.rindex('</body>')
 h=h[:j]+'<script>/*selftest driver*/var __KEY='+json.dumps(KEY)+';'+DRIVER+'</script>'+h[j:]
 open(out,'w',encoding='utf-8').write(h)

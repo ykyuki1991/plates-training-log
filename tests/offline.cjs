@@ -15,6 +15,9 @@ const browser=engine==='webkit'?webkit:chromium;
 const local=engine==='webkit'?path.join(os.homedir(),'Library/Caches/ms-playwright/webkit-2359/pw_run.sh'):'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const executablePath=process.env.BROWSER_PATH||(fs.existsSync(local)?local:browser.executablePath());
 const c=await browser.launchPersistentContext(dir,{executablePath,headless:true,viewport:{width:390,height:844}});
+await c.addInitScript(()=>{
+  for(const key of ['AudioContext','webkitAudioContext'])Object.defineProperty(window,key,{value:undefined});
+});
 let p=await c.newPage();const results=[],errors=[];const watch=q=>q.on('pageerror',e=>errors.push(e.message));watch(p);
 async function run(name,fn){try{const info=await fn();assert.deepEqual(errors,[]);results.push(Object.assign({name,ok:true},info?{info}:{}));}catch(e){results.push({name,ok:false,error:e.message});}console.error(name,results.at(-1).ok,results.at(-1).error||results.at(-1).info||'');}
 const ready=()=>p.locator('[data-a=start],[data-a=resume]').first().waitFor({timeout:15000});
@@ -46,6 +49,7 @@ await run('DUP: the program, effort and next working set survive an offline rest
  const click=s=>p.locator(s).last().click({timeout:6000});
  await click('[data-tab=menus]');await click('[data-a=tpl]');
  await click('.sheet-wrap.in [data-a=dup]');await click('.sheet-wrap.in [data-a=dup-save]');
+ await click('[data-a=pick][data-id=r2]');
  await click('[data-a=dup-mode][data-m=solo]');await click('[data-a=start]');
  await click('#workout [data-a=rpe][data-v="6.5"]');await click('#workout [data-a=done]');
  const first=await load();assert(first.dup);assert.equal(first.active.rest.signal,300);
@@ -64,8 +68,10 @@ await run('DUP: the program, effort and next working set survive an offline rest
   assert.equal(saved.nextId,first.nextId);
   await p.reload({waitUntil:'domcontentloaded'});
   await p.locator('[data-a=pick][aria-pressed=true]').waitFor();
-  assert.deepEqual(await p.locator('[data-a=pick]').evaluateAll(bs=>bs.map(b=>b.dataset.id)),['r2','r3','r4']);
-  assert.equal(await p.locator('[data-a=pick][aria-pressed=true]').getAttribute('data-id'),'r2');
+  assert.deepEqual(await p.locator('[data-a=pick]').evaluateAll(bs=>bs.map(b=>b.dataset.id)),['r1','r2','r3','r4']);
+  assert.equal(await p.locator('[data-a=pick][aria-pressed=true]').getAttribute('data-id'),'r1');
+  assert.equal(await p.locator('#view .tl li').count(),1);
+  assert.match(await p.locator('#view .tl .dp').innerText(),/day 2/i);
   assert.deepEqual((await load()).routines,first.routines);
   await click('[data-tab=menus]');await click('#view [data-a=dup]');
   await p.locator('.sheet-wrap.in .pgm .cur[data-n="1"]').waitFor({timeout:6000});

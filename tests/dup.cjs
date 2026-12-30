@@ -42,6 +42,9 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
   const browser=await (engine==='webkit'?webkit:chromium).launch(opt);
   const errors=[],results=[];
   const ctx=await browser.newContext({viewport:{width:390,height:844},timezoneId:'Asia/Tokyo',isMobile:true,hasTouch:true,acceptDownloads:true});
+  await ctx.addInitScript(()=>{
+    for(const key of ['AudioContext','webkitAudioContext'])Object.defineProperty(window,key,{value:undefined});
+  });
   const p=await ctx.newPage();
   p.setDefaultTimeout(4000);
   p.on('pageerror',e=>errors.push(e.message));
@@ -120,7 +123,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     }
     return snapshots[i];
   };
-  const activate=async()=>{
+  const activate=async(start=ymd(0))=>{
     await p.locator('[data-tab=menus]').tap();
     await tap('tpl');
     await top().locator(act('dup')).tap();
@@ -129,11 +132,13 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     await top().locator(act('dup-save')).tap();
     const s=await state();
     assert.ok(s.dup);
-    assert.deepEqual([s.dup.base,s.dup.goal,s.dup.rest,s.dup.days,s.dup.start],[125,130,300,[0,2,4],ymd(0)]);
+    assert.deepEqual([s.dup.base,s.dup.goal,s.dup.rest,s.dup.days,s.dup.start],[125,130,300,[0,2,4],start]);
     assert.equal(s.active,null);
     await shot('today');
   };
   const solo=async()=>{
+    // Explicit bench-only training leaves the underlying rotation alone.
+    if(!await p.locator('[data-a="dup-mode"][data-m="solo"]').count())await p.evaluate(()=>document.querySelector('[data-a=pick][data-id=r2]').click());
     await p.evaluate(()=>{
       const b=document.querySelector('[data-a="dup-mode"][data-m="solo"]');
       if(!b)throw Error('Missing solo mode');
@@ -180,7 +185,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     assert.deepEqual(actual.final.dup.tries,attempts);
   });
   await run('Different baseline, custom weekdays, rest override and the bar floor',async()=>{
-    await seedPlan({days:[1,3,5],rest:225,base:100,base0:100});
+    await seedPlan({days:[1,3,5],start:ymd(1),rest:225,base:100,base0:100});
     const old=await state();
     assert.equal(await p.evaluate(()=>TEST.dupNow().now),false);
     await clock(1);
@@ -326,7 +331,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
         assert.ok(!(await state()).maxes.bench?.length);
         await clicks('minimize');
         await p.locator('[data-tab=menus]').tap();
-        assert.deepEqual(await programIds(),['r2','r3','r4']);
+        assert.deepEqual(await programIds(),['r1','r2','r3','r4']);
         await clicks('resume');
         await finish();
         assert.equal(await cursor(),24);
@@ -372,59 +377,44 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
       await p.evaluate(()=>TEST.A.discard());
     }
   });
-  await run('Program rotation: chest is held and each remaining routine keeps all its lifts',async()=>{
+  const allIds=['r1','r2','r3','r4'];
+  const upNext=async()=> (await p.locator('#summary .kv:has-text("Up next") .nm').textContent()).trim();
+  const pair=async()=>{await clicks('done');await closeRest();await clicks('done');await closeRest();};
+  await run('Program rotation: chest is the scheduled bench, other routines combine with it without losing lifts',async()=>{
     const original=await state();
     await activate();
-    assert.deepEqual(await choices(),['r2','r3','r4']);
-    assert.equal(await selected(),'r2');
-    for(const r of original.routines.slice(1)){
+    assert.deepEqual(await choices(),allIds);
+    assert.equal(await selected(),'r1');
+    for(const r of original.routines){
       await tap('pick','[data-id="'+r.id+'"]');
-      const expected=['bench',...r.items.map(x=>x.ex).filter(ex=>ex!=='bench')];
+      const expected=r.id==='r1'?['bench']:['bench',...r.items.map(x=>x.ex)];
       await clicks('start');
       const a=(await state()).active;
       assert.equal(a.rid,r.id);
       assert.deepEqual(a.items.map(x=>x.ex),expected);
       assert.deepEqual(a.items[0].sets.map(t=>[t.w,t.r]),[[85,8],[85,8]]);
       assert.deepEqual((await state()).routines,original.routines);
-      await p.evaluate(()=>TEST.A.discard());
-      assert.equal(await cursor(),0);
+      await p.evaluate(()=>TEST.A.discard());assert.equal(await cursor(),0);
     }
     await tap('pick','[data-id="r2"]');
-    await clicks('start');
-    await clicks('done');await closeRest();await clicks('done');await closeRest();
-    await clicks('next-ex');
+    await clicks('start');await pair();await clicks('next-ex');
     assert.deepEqual(await levels(),[8,8.5,9,9.5,10]);
-    await clicks('done');await closeRest();
-    await finish();
-    const after=await state();
-    assert.equal(after.nextId,'r3');
+    await clicks('done');await closeRest();await finish();
+    assert.equal((await state()).nextId,'r3');
     assert.equal(await cursor(),1);
-    await clicks('sum-close');
-    await clock(1); await home();
-    assert.deepEqual(await choices(),['r2','r3','r4']);
-    assert.equal(await selected(),'r3');
-    // A stale selection saved in the view before the program began cannot open chest.
-    await p.evaluate(()=>{TEST.U.pick='r1';TEST.renderAll(false);});
+    await clicks('sum-close');await clock(1);await home();
+    assert.deepEqual(await choices(),allIds);assert.equal(await selected(),'r3');
     await clicks('start');
     assert.deepEqual((await state()).active.items.map(x=>x.ex),original.routines[2].items.map(i=>i.ex));
-    await p.evaluate(()=>TEST.A.discard());
-    assert.equal(await cursor(),1);
   });
-  await run('Program rotation: Wednesday back, Thursday legs, Friday back, Sunday bench with shoulders',async()=>{
+  await run('Program rotation: Wednesday back and Day 1, Thursday legs, Sunday chest and Day 2, Monday back',async()=>{
     // Same IDs as the four-day import, with made-up data.
     const base=await state(),ids=['chest','back','shoulder_arm','legs'];
     base.routines.forEach((r,i)=>{r.id=ids[i];});
     base.routines[0].items=['bench','pec-fly','decline-machine','incline-machine'].map(ex=>({ex,sets:3,reps:8,weight:40}));
     base.nextId='back';
-    await clock(-4);await restoreState(base);await activate();
-    assert.deepEqual(await choices(),ids); // Not started until the selected date.
-    await p.locator('[data-tab=menus]').tap();
-    await p.locator('#view [data-a=dup]').tap();
-    for(let i=0;i<4;i++)await tap('dup-move','[data-d="-1"]');
-    assert.equal((await state()).dup.move.d,ymd(-4));
-    await p.reload({waitUntil:'domcontentloaded'});
-    const visible=ids.slice(1);
-    assert.deepEqual(await choices(),visible);
+    await clock(-4);await restoreState(base);await activate(ymd(-4));
+    assert.deepEqual(await choices(),ids);
     assert.equal(await selected(),'back');
     await clicks('start');
     let a=(await state()).active;
@@ -439,27 +429,169 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     assert.equal(s.rid,'legs');
     assert.ok(!s.items.some(x=>x.dup));
     assert.equal(await cursor(),1);
-    assert.equal((await p.locator('#summary .kv:has-text("Up next") .nm').textContent()).trim(),'BACK');
+    assert.equal(await upNext(),'CHEST');
     await clicks('sum-close');
-    assert.equal(await selected(),'back');
+    assert.equal(await selected(),'chest');
     await p.locator('[data-tab=menus]').tap();
-    assert.deepEqual(await programIds(),visible);
-    assert.equal(await programNext(),'back');
-    await clock(-2);await p.reload({waitUntil:'domcontentloaded'});
-    assert.equal(await selected(),'back');
-    assert.equal(await p.locator('[data-a=dup-mode]').count(),0);
+    assert.deepEqual(await programIds(),ids);
+    assert.equal(await programNext(),'chest');
+    // No edits, custom choices or manual date changes over the weekend.
+    await clock(0);await p.reload({waitUntil:'domcontentloaded'});
+    assert.equal(await selected(),'chest');
+    assert.equal(await p.locator('#view .tl li').count(),1);
+    assert.match(await p.locator('#view .tl').innerText(),/DAY 2/i);
     await clicks('start');
     a=(await state()).active;
+    assert.equal(a.rid,'chest');
+    assert.deepEqual(a.items.map(x=>x.ex),['bench']);
+    assert.equal(a.items[0].dup.n,1);
+    assert.deepEqual(a.items[0].sets.map(t=>[t.w,t.r]),[[92.5,6],[92.5,6]]);
+    await pair();await finish();assert.equal(await upNext(),'BACK');
+    await clicks('sum-close');await clock(1);await p.reload({waitUntil:'domcontentloaded'});
+    assert.equal(await cursor(),2);
+    assert.equal(await selected(),'back');
+    await clicks('start');
+    a=(await state()).active;
+    assert.equal(a.rid,'back');
     assert.deepEqual(a.items.map(x=>x.ex),base.routines[1].items.map(x=>x.ex));
     await clicks('done');await finish();await clicks('sum-close');
-    await clock(0);await home();
-    assert.equal(await selected(),'shoulder_arm');
-    assert.equal(await p.locator('[data-a=dup-mode][aria-pressed=true]').textContent(),'Both');
+    await clock(3);await home();assert.equal(await selected(),'shoulder_arm');
     await clicks('start');
     a=(await state()).active;
-    assert.equal(a.rid,'shoulder_arm');assert.equal(a.items[0].dup.n,1);
-    assert.deepEqual(a.items[0].sets.map(t=>[t.w,t.r]),[[92.5,6],[92.5,6]]);
+    assert.equal(a.items[0].dup.n,2);
+    assert.deepEqual(a.items[0].sets.map(t=>[t.w,t.r]),[[97.5,4],[97.5,4]]);
     assert.deepEqual((await state()).routines,base.routines);
+  });
+  await run('Automatic rotation: an off-weekday start, one rest day, a long gap and a deliberate postponement',async()=>{
+    const base=await state();
+    base.nextId='r2';
+    await clock(-4);await restoreState(base);await activate(ymd(-4));  // Wednesday
+    await clicks('start');await pair();await clicks('next-ex','done');await finish();await clicks('sum-close');
+    await clock(-3);await home();
+    assert.equal(await p.locator('#view .tl .dp').count(),0);
+    await clock(-2);await home(); // Friday, outside the Sunday/Tuesday/Thursday forecast
+    assert.equal(await selected(),'r3');
+    assert.equal(await p.locator('#view .tl .dp').count(),1);
+    await clicks('start');assert.equal((await state()).active.items[0].dup.n,1);
+    await p.evaluate(()=>TEST.A.discard());
+    await p.locator('[data-tab="menus"]').tap();await p.locator('#view [data-a=dup]').tap();
+    await tap('dup-move','[data-d="1"]');
+    assert.equal((await state()).dup.move.d,ymd(-1));
+    await p.reload({waitUntil:'domcontentloaded'});
+    await clicks('start');
+    assert.ok(!(await state()).active.items.some(x=>x.dup));
+    await clicks('done');await finish();await clicks('sum-close');
+    assert.equal(await cursor(),1);
+    await clock(28);await p.reload({waitUntil:'domcontentloaded'});
+    assert.equal(await selected(),'r4');
+    await clicks('start');
+    const a=(await state()).active;
+    assert.equal(a.rid,'r4');
+    assert.equal(a.items.filter(x=>x.dup).length,1);
+    assert.equal(a.items[0].dup.n,1);
+    await pair();await clicks('next-ex','done');await finish();await clicks('sum-close');
+    assert.equal(await selected(),'r1');
+    assert.equal(await cursor(),2);
+    // A chest turn is previewed, but never starts a second bench without confirmation.
+    await clicks('start');assert.equal((await state()).active,null);
+    assert.match(await top().locator(act('dup-start')).innerText(),/today/i);
+    await tap('sheet-close');await clock(29);await home();await clicks('start');
+    assert.equal((await state()).active,null);
+    assert.match(await top().locator(act('dup-start')).innerText(),/yesterday/i);
+    await tap('dup-start');
+    const earlier=(await state()).active;
+    assert.equal(earlier.rid,'r1');assert.equal(earlier.items[0].dup.n,2);
+    await pair();await finish();
+    assert.equal(await cursor(),3);assert.equal(await upNext(),'BACK');
+  });
+  await run('Automatic rotation: chest partial, count, repeat, reopen and delete move both pointers together',async()=>{
+    await seedPlan();
+    const count=v=>p.evaluate(v=>document.querySelector('#summary [data-a="dup-count"][data-v="'+v+'"]').click(),v);
+    const check=async(n,id,up)=>{
+      assert.equal(await cursor(),n);assert.equal((await state()).nextId,id);
+      assert.equal(await upNext(),up);
+    };
+    await clicks('start','done');await finish();await check(0,'r1','CHEST');
+    await count(1);await check(1,'r2','BACK');
+    await count(0);await check(0,'r1','CHEST');
+    await count(1);await clicks('reopen');assert.equal(await cursor(),0);
+    assert.equal((await state()).nextId,'r1');
+    await clicks('done');await finish();await check(1,'r2','BACK');await clicks('sum-close');
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.evaluate(()=>{
+      TEST.A.sess({dataset:{id:TEST.S.sessions[0].id}});
+      TEST.A['sess-del']();TEST.A['sess-del']();
+    });
+    assert.equal(await selected(),'r1');assert.equal(await cursor(),0);
+    assert.equal((await state()).sessions.length,0);
+    await clicks('start');
+    assert.equal((await state()).active.items[0].dup.n,0);
+  });
+  await run('Automatic rotation: filling an edited gap never repeats later completed days',async()=>{
+    const base=await snapshot(5);
+    base.sessions.splice(1,1);
+    await restoreState(base);
+    assert.equal(await cursor(),1);
+    assert.equal(await p.evaluate(()=>TEST.dupAhead(TEST.dupNow()).length),20);
+    await clicks('start');await pair();await finish();await clicks('sum-close');
+    assert.equal(await cursor(),5);
+    assert.equal((await state()).sessions.length,5);
+  });
+  await run('Automatic rotation: all 24 sessions stay in order with skips, consecutive visits and missed weeks',async()=>{
+    const base=await state();base.nextId='r2';await restoreState(base);await seedPlan();
+    let n=0,last=-100,offset=0,expected='r2';
+    const schedule=[1,3,1,2,1,4,1,2,15,1,2,1,2,3,1,1,2];
+    for(let visit=0;n<24&&visit<60;visit++){
+      if(visit)offset+=schedule[(visit-1)%schedule.length];
+      await clock(offset);await home();
+      const ready=offset-last>=2;
+      assert.equal((await state()).nextId,expected,'underlying turn on visit '+visit);
+      if(ready&&n===23&&expected!=='r1'){
+        // A standalone MAX takes precedence on Today without consuming a body-part turn.
+        assert.match(await p.locator('#view .hero-name').innerText(),/max\s*test/i);
+        assert.equal(await p.locator('#view [data-a=pick][aria-pressed=true]').count(),0);
+      }else assert.equal(await selected(),expected,'next part on visit '+visit);
+      if(visit===1||(expected==='r1'&&!ready)){
+        // Occasionally choose another body part, leaving the program untouched.
+        expected=visit===1?'r4':'r2';
+        await p.evaluate(id=>TEST.A.pick({dataset:{id}}),expected);
+      }
+      await clicks('start');
+      const a=(await state()).active;
+      assert.equal(a.items.filter(x=>x.dup).length,ready?1:0,'visit '+visit);
+      const soloMax=ready&&n===23&&expected!=='r1';
+      if(ready){
+        const x=a.items[0];
+        assert.deepEqual([x.ex,x.dup.n],['bench',n]);
+        if(expected==='r1')assert.equal(a.items.length,1);
+        if(n===23){
+          for(const _ of ladder)await clicks('skip');
+          await clicks('done');await closeRest();
+        }else{
+          const [w,r,sets]=days[n].set;
+          assert.deepEqual(x.sets.map(t=>[t.w,t.r]),Array(sets).fill([w,r]));
+          for(let i=0;i<sets;i++){await clicks('done');await closeRest();}
+        }
+        last=offset;n++;
+      }
+      if(!soloMax){
+        assert.equal(a.rid,expected);
+        if(expected!=='r1'){
+          if(ready)await clicks('next-ex');
+          await clicks('done');await closeRest();
+        }
+        expected=allIds[(allIds.indexOf(expected)+1)%allIds.length];
+      }
+      await finish();await clicks('sum-close');assert.equal(await cursor(),n);
+      assert.equal((await state()).nextId,expected,'rotation after visit '+visit);
+      if(visit%6===0)await p.reload({waitUntil:'domcontentloaded'});
+    }
+    const saved=await state();
+    assert.deepEqual(saved.sessions.flatMap(s=>s.items.filter(x=>x.dup).map(x=>x.dup.n)),days.map((_,i)=>i));
+    assert.equal(await p.evaluate(()=>TEST.dupNow().over),true);
+    assert.deepEqual(saved.routines,base.routines);
+    await tap('pick','[data-id="r1"]');await clicks('start');
+    assert.deepEqual((await state()).active.items.map(x=>x.ex),base.routines[0].items.map(x=>x.ex));
   });
   await run('Program rotation: active in a long gap, pause, resume, end and reload keep the original chest plan',async()=>{
     const base=await state();
@@ -468,10 +600,10 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     await seedPlan();await solo();await clicks('done');await closeRest();await clicks('done');
     await finish();await clicks('sum-close');
     const all=base.routines.map(r=>r.id);
-    assert.deepEqual(await choices(),all.slice(1));
+    assert.deepEqual(await choices(),all);
     await clock(31);await p.reload({waitUntil:'domcontentloaded'});
-    assert.deepEqual(await choices(),all.slice(1));
-    assert.equal(await selected(),'r2');assert.equal(await cursor(),1);
+    assert.deepEqual(await choices(),all);
+    assert.equal(await selected(),'r1');assert.equal(await cursor(),1);
     await p.locator('[data-tab=menus]').tap();
     const manage=()=>p.locator('#view [data-a=dup]').tap();
     await manage();await tap('dup-pause');
@@ -482,7 +614,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     await clicks('start');assert.equal((await state()).active.items[0].sets[0].w,67.5);
     await p.evaluate(()=>TEST.A.discard());
     await p.locator('[data-tab=menus]').tap();await manage();await tap('dup-pause');
-    assert.deepEqual(await programIds(),all.slice(1));assert.equal(await programNext(),'r2');
+    assert.deepEqual(await programIds(),all);assert.equal(await programNext(),'r1');
     assert.equal(await cursor(),1);
     await tap('dup-end');await tap('dup-end');
     await p.reload({waitUntil:'domcontentloaded'});
@@ -494,7 +626,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     const base=await state(),[chest,back,arms,legs]=base.routines;
     base.routines=[legs,chest,back,arms];base.nextId=chest.id;
     await restoreState(base);await seedPlan();
-    assert.deepEqual(await choices(),['r4','r2','r3']);assert.equal(await selected(),'r2');
+    assert.deepEqual(await choices(),['r4','r1','r2','r3']);assert.equal(await selected(),'r1');
     const swipe=async(left)=>p.evaluate(left=>{
       for(const [event,x] of [['touchstart',left?320:60],['touchend',left?60:320]]){
         const e=new Event(event,{bubbles:true}),point={clientX:x,clientY:140};
@@ -503,13 +635,13 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
       }
     },left);
     await swipe(false);assert.equal(await selected(),'r4');
-    await swipe(true);assert.equal(await selected(),'r2');
+    await swipe(true);assert.equal(await selected(),'r1');
     await p.locator('[data-tab=menus]').tap();
     await tap('ord');await tap('mv','[data-l="routines"][data-i="0"][data-d="1"]');await tap('ord');
-    assert.deepEqual(await programIds(),['r2','r4','r3']);
-    assert.deepEqual((await state()).routines,[back,chest,legs,arms]);
-    await p.locator('#view [data-a=dup]').tap();await tap('dup-pause');
-    assert.deepEqual(await programIds(),['r2','r1','r4','r3']);
+    assert.deepEqual(await programIds(),['r1','r4','r2','r3']);
+    assert.deepEqual((await state()).routines,[chest,legs,back,arms]);
+    await p.locator('#view .goal[data-a=dup]').tap();await tap('dup-pause');
+    assert.deepEqual(await programIds(),['r1','r4','r2','r3']);
   });
   await run('Program rotation: mixed routines stay available and keep their non-bench work',async()=>{
     const base=await state(),mix=base.routines[0];
@@ -531,12 +663,12 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     const base=await state();base.routines=base.routines.slice(0,1);
     base.routines[0].name='胸の日';base.routines[0].ja='';
     await restoreState(base);await seedPlan();
-    await clicks('start');assert.equal((await state()).active.kind,'dup');
+    await clicks('start');assert.equal((await state()).active.rid,'r1');assert.equal((await state()).active.items.length,1);
     await clicks('done');await closeRest();await clicks('done');await finish();await clicks('sum-close');
-    assert.equal(await p.locator('[data-a=start]').count(),0);
-    assert.equal(await p.locator('#view [data-a=dup]').count(),1);
+    assert.equal(await p.locator('#view .tl li').count(),1);
+    assert.equal(await p.locator('#view .goal[data-a=dup]').count(),1);
     assert.doesNotMatch(await p.locator('#view').innerText(),/no routines yet/i);
-    await p.locator('#view [data-a=dup]').tap();await tap('dup-pause');
+    await p.locator('#view .goal[data-a=dup]').tap();await tap('dup-pause');
     await p.reload({waitUntil:'domcontentloaded'});await clicks('start');
     assert.equal((await state()).active.rid,'r1');
   });
@@ -577,7 +709,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     assert.equal(await cursor(),1);
     assert.deepEqual(restored.dup,saved.dup);
     assert.deepEqual(restored.routines,saved.routines);
-    assert.deepEqual(await choices(),['r2','r3','r4']);
+    assert.deepEqual(await choices(),allIds);
     assert.deepEqual(restored.sessions[0].items,saved.sessions[0].items);
     await clock(2); await home();
     await clicks('start');
@@ -601,7 +733,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
       }else{
         assert.equal(s.maxes.bench.at(-1).w,122.5);
       }
-      assert.equal(s.nextId,final.nextId);
+      assert.equal(s.nextId,'r2');
       assert.doesNotMatch(await p.locator('#summary').innerText(),/undefined|NaN/);
       await clicks('sum-close');
     }
@@ -639,10 +771,10 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     await clock(2);
     await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
     await p.waitForFunction(()=>!!document.querySelector('#view .tl .dp'),null,{timeout:1500});
-    assert.deepEqual(await choices(),['r2','r3','r4']);
-    assert.equal(await selected(),'r2');
+    assert.deepEqual(await choices(),allIds);
+    assert.equal(await selected(),'r1');
     await clicks('start');
-    assert.equal((await state()).active.items[0].ex,'bench');
+    assert.deepEqual((await state()).active.items.map(x=>x.ex),['bench']);
   });
   await run('Old inactive or paused plans do not affect any of the standard day presets',async()=>{
     const base=await p.evaluate(()=>TEST.S.routines.map(r=>TEST.buildSession(r).items));
@@ -700,7 +832,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     await tap('dup-pause');
     assert.ok(!(await state()).dup.paused);
     assert.equal(await cursor(),0);
-    assert.equal(await p.evaluate(()=>TEST.dupNow().due),ymd(7));
+    assert.equal(await p.evaluate(()=>TEST.dupNow().due),ymd(5));
     await tap('dup-edit');
     await tap('dup-rest','[data-v="240"]');
     await tap('dup-day','[data-v="0"]');
@@ -739,6 +871,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
   await run('Routine only is the untouched plan and never advances the bench cycle',async()=>{
     await seedPlan();
     const before=await state();
+    await tap('pick','[data-id="r2"]');
     await tap('dup-mode','[data-m="off"]');
     await tap('start');
     const a=(await state()).active;
@@ -814,6 +947,7 @@ const ymd = offset => date(offset).toISOString().slice(0,10);
     try{
       for(const [width,height] of [[320,693],[375,647],[390,844],[402,778],[430,932]]){
         await p.setViewportSize({width,height});await seed();await seedPlan();
+        await tap('pick','[data-id="r2"]');
         assert.equal(await p.locator('#view .dup-seg button').count(),3);
         const modeWidths=await p.locator('#view .dup-seg button').evaluateAll(bs=>bs.map(b=>b.scrollWidth-b.clientWidth));
         assert.ok(modeWidths.every(n=>n<=1),width+' '+modeWidths);

@@ -1210,16 +1210,8 @@ const prevPerf=(x,before)=>x.dup&&!x.max?lastPerf(x.ex,before,true,x.dup):lastPe
 function bestBefore(ex,before=Infinity){const b={e:0,w:0,r:0,n:0,wr:0,te:0,tw:0};for(const s of S.sessions){if(s.start>=before)continue;const x=s.items.find(y=>y.ex===ex);if(!x)continue;const ws=work(x);if(x.sets.length&&!ws.length)continue;b.n++;for(const t of ws){const e=e1(t.w,t.r);if(e>b.e){b.e=e;b.te=s.start;}if(t.w>b.w||(t.w===b.w&&t.r>b.wr)){if(t.w>b.w)b.tw=s.start;b.w=t.w;b.wr=t.r;}b.r=Math.max(b.r,t.r);}}return b;}
 const maxOf=ex=>(S.maxes[ex]||[]).reduce((m,x)=>Math.max(m,x.w||0),0);
 const repMaxOf=ex=>(S.maxes[ex]||[]).reduce((m,x)=>x.w?m:Math.max(m,x.r||0),0);
-/* Keep the full rotation and its cursor in storage. While DUP is running,
-   skip dedicated chest days, never a mixed day just because it has a bench. */
+const curRoutine=()=>S.routines.find(r=>r.id===(U.pick||S.nextId))||S.routines[0]||null;
 const chestDay=r=>r.id==='chest'||[r.name,r.ja].some(n=>/^(?:CHEST(?: DAY)?|胸(?:の日|トレ)?)(?: \d+)?$/i.test(String(n||'').normalize('NFKC').trim()));
-const rotation=(q=dupNow())=>q?.live?S.routines.filter(r=>!chestDay(r)):S.routines;
-function nextRoutine(list=rotation()){
-  const i=S.routines.findIndex(r=>r.id===S.nextId);
-  for(let k=Math.max(i,0);k<S.routines.length;k++)if(list.includes(S.routines[k]))return S.routines[k];
-  return list[0]||null;
-}
-const curRoutine=(list=rotation())=>list.find(r=>r.id===U.pick)||nextRoutine(list);
 const doneCount=a=>a.items.reduce((n,x)=>n+x.sets.filter(t=>t.done).length,0);
 const totalSets=r=>r.items.reduce((n,x)=>n+(Array.isArray(x.sets)?x.sets.length:x.sets),0);
 const life=()=>S.sessions.reduce((a,s)=>a+vol(s),0);
@@ -1267,7 +1259,12 @@ function syncSessionMax(state,s){
   }
   return before!==JSON.stringify(state.maxes);
 }
-function touch(s){s.at=Date.now();s.items.forEach(x=>{if(x.dup)dupMark(x);});if(syncSessionMax(S,s))cloudQueue('meta');persist();cloudQueue('s_'+s.id);}
+function touch(s){
+  s.at=Date.now();s.items.forEach(x=>{if(x.dup)dupMark(x);});
+  const changed=syncChestTurn(s);
+  if(syncSessionMax(S,s)||changed)cloudQueue('meta');
+  persist();cloudQueue('s_'+s.id);
+}
 function goalInfo(ex){
   const g=S.goals.lifts[ex];if(!g)return null;const b=bestBefore(ex),inf=exInfo(ex),r=g.type==='r';
   const cur=r?b.r:Math.max(b.e,maxOf(ex)),from=Math.min(g.from||0,g.target),span=g.target-from;
@@ -1383,8 +1380,8 @@ function buildSession(r){return {id:uid(),rid:r.id,name:r.name,ja:r.ja||'',color
 const dadd=(k,n)=>{const d=new Date(dts(k));d.setDate(d.getDate()+n);return dk(d.getTime());};
 const wdOf=k=>new Date(dts(k)).getDay();
 const dayOn=(list,k)=>{for(let i=0;i<7&&!list.includes(wdOf(k));i++)k=dadd(k,1);return k;};
-/* the training day that follows a session on `k`; one made up on another day is always given a day of rest first */
-const dayAfter=(list,k)=>dayOn(list,dadd(k,list.includes(wdOf(k))?1:2));
+/* Weekdays forecast the calendar. Automatic bench sessions leave a day between lifts. */
+const dayAfter=(list,k)=>dayOn(list,dadd(k,2));
 /* every weight keeps its share of the max it was written for */
 const dupW=(v,base)=>Math.max(S.settings.bar||20,rdTo(round2(v*base/DUP.ref),2.5));
 function dupStep(n,base=DUP.ref){
@@ -1409,22 +1406,49 @@ const dupSets=x=>x.sets.filter(t=>!t.wu).length+(x.miss||[]).length;
 const dupMark=x=>{const d=x.dup;if(d.man===dupSets(x))return;d.ok=dupFull(x)?1:0;delete d.man;};
 /* a workout under way that holds a bench of this program: until it is finished the program can be neither ended nor changed */
 const dupBusy=()=>!!(S.dup&&S.active&&S.active.items.some(x=>x.dup&&x.dup.id===S.dup.id));
+const dupNear=q=>q.last===q.today?'today':q.last===dadd(q.today,-1)?'yesterday':'';
+/* Only the current chest workout can change the turn when a partial result
+   is accepted, repeated or removed. Edits to older logs never rotate today. */
+function syncChestTurn(s,removed=false){
+  const u=S.undo;
+  if(!s||!u||u.sid!==s.id)return false;
+  const d=dupPart(s)?.dup,source=d||dupPart(u.active)?.dup;
+  if(!source?.chest||source.id!==S.dup?.id)return false;
+  const i=S.routines.findIndex(r=>r.id===s.rid);if(i<0)return false;
+  const next=!removed&&d?.ok?S.routines[(i+1)%S.routines.length].id:u.prevNext;
+  if(next===S.nextId||!S.routines.some(r=>r.id===next))return false;
+  S.nextId=next;return true;
+}
 /* the program as it stands today. A day that has passed is never used up: the same session waits until it is done */
 function dupNow(){
   const p=S.dup;if(!p)return null;const log=new Map(),today=dk(Date.now());let last='',n=0;
   for(const s of S.sessions)for(const x of s.items){const d=x.dup;if(!d||d.id!==p.id||!dupLogged(x))continue;const k=dk(s.start);if(k>last)last=k;if(d.ok)log.set(d.n,s);}
   while(log.has(n))n++;
   if(n>=DUP_N)return {p,log,last,n:DUP_N,today,over:true,live:false,now:false};
-  const due=p.move&&p.move.n===n&&p.move.d>last?p.move.d:last?dayAfter(p.days,last):dayOn(p.days,p.start),now=!p.paused&&due<=today;
-  return {p,log,last,n,today,due,st:dupStep(n,p.base),now,live:!p.paused&&(now||!!last)};
+  // A chosen date is binding. Otherwise the first workout after a rest day can
+  // take the next unfilled slot even if it falls outside the forecast weekdays.
+  const moved=p.move&&p.move.n===n&&p.move.d>last;
+  const planned=moved?p.move.d:last?dayAfter(p.days,last):p.start;
+  const due=!moved&&last&&dadd(last,2)<=today&&planned>today?today:planned,now=!p.paused&&due<=today;
+  return {p,log,last,n,today,due,st:dupStep(n,p.base),now,live:!p.paused&&(now||!!last||p.start<=today)};
 }
 /* the days still ahead, from the next one on */
-function dupAhead(q){const o=[];if(!q||q.over||q.p.paused)return o;for(let n=q.n,k=q.due<q.today?q.today:q.due;n<DUP_N;n++){o.push(k);k=dayAfter(q.p.days,k);}return o;}
-/* the routine as it will be trained today. On a program day the program's bench leads and takes the place of the routine's own;
-   on the days between, the routine's bench is left out. Either can be turned round for the day */
-function todayOf(r,q=dupNow()){
-  const own=r?r.items:[],t={q,mode:'',modes:[],dup:null,items:own};
-  if(q&&q.live){
+function dupAhead(q){
+  const o=[];if(!q||q.over||q.p.paused)return o;
+  let k=q.due<q.today?q.today:q.due;
+  for(let n=q.n;n<DUP_N;n++){
+    if(q.log.has(n))continue;
+    o.push(k);k=dayAfter(q.p.days,k);
+  }
+  return o;
+}
+/* Keep all routine slots. Only the chest workout is fully replaced. Other
+   routines keep their own lifts and can carry the next program slot. */
+function todayOf(r){
+  const q=dupNow(),own=r?r.items:[],t={q,mode:'',modes:[],dup:null,items:own};
+  if(q&&q.live&&r&&chestDay(r)){
+    t.mode='chest';t.items=[];t.dup=dupItem(q.p,q.n);t.dup.dup.chest=1;
+  }else if(q&&q.live){
     const pk=q.p.pick,m=pk&&pk.k===q.today?pk.m:'',has=own.some(x=>x.ex===DUP.ex),rest=own.filter(x=>x.ex!==DUP.ex);
     if(q.now){
       t.modes=!own.length?[]:q.st.max?['solo','off']:rest.length?['both','solo','off']:['both','off'];t.mode=!own.length?'solo':t.modes.includes(m)?m:t.modes[0];
@@ -1438,7 +1462,9 @@ const dupDay=max=>max?{id:'max',kind:'max',name:'MAX TEST',ja:'MAX測定（ベ�
 function dupSession(q){const d=dupDay(q.st.max);return {id:uid(),rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color,start:Date.now(),cur:0,rest:null,items:[dupItem(q.p,q.n)]};}
 function buildToday(r){
   const t=todayOf(r);if(!t.all.length)return null;if(t.mode==='solo')return dupSession(t.q);
-  const a=buildSession(Object.assign({},r,{items:t.items}));if(t.dup)a.items.unshift(t.dup);return a;
+  const a=buildSession(Object.assign({},r,{items:t.items}));if(t.dup)a.items.unshift(t.dup);
+  if(t.mode==='chest'&&t.dup.max)a.kind='max';
+  return a;
 }
 /* how many half steps a set's RPE was above (+) or below (−) the target */
 const dupOff=(x,t)=>{const {lo,hi}=dupStep(x.dup.n);return t.rpe?Math.round((t.rpe>hi?t.rpe-hi:t.rpe<lo?t.rpe-lo:0)*2):0;};
@@ -1712,8 +1738,7 @@ function dupSess(s){
 }
 const VIEWS={
 home(){
-  const q=dupNow(),list=rotation(q),current=curRoutine(list),n=list.length,a=S.active;
-  const td=todayOf(current,q),solo=td.mode==='solo',ahead=dupAhead(q);
+  const a=S.active,n=S.routines.length,td=todayOf(curRoutine()),solo=td.mode==='solo',ahead=dupAhead(td.q);
   let h=`<header class="top"><span class="brand">${LOGO}PLATES</span><span class="top-r">${a?'':`<button class="icon-btn" data-a="other" aria-label="Other session"${j('ほかのトレーニング（カスタムデイ・MAXチャレンジ）')}>${ic('more',22,1.6)}</button>`}<button class="icon-btn" data-a="settings" aria-label="Settings"${j('設定')}>${ic('sliders')}</button></span></header>`;
   if(S.pause)h+=`<div class="ban"${j(`休止中（${jaDate(S.pause.from)}から）。休止中は連続記録が途切れません`)}><span><b>ON BREAK</b>&nbsp;&nbsp;<span class="lbl">since ${fmtDate(S.pause.from)}</span></span><button class="btn line xs" data-a="break"${j('休止を終えて再開する')}>Resume</button></div>`;
   const boot=U.boot?' boot':'';
@@ -1724,15 +1749,15 @@ home(){
       <h1 class="hero-name fit"${j((a.ja||a.name)+'（トレーニング中）')}>${lines(a.name)}</h1></section>
       <ul class="tl${boot}" style="--day:${col(a.color)}">${a.items.map((x,i)=>{const d=x.sets.filter(t=>t.done).length,n=x.sets.length;return `<li style="--i:${i}"${j(`${nj(x)||nm(x)}　${n}セット中 ${d}セット完了`)}><span class="nm">${esc(nm(x))}</span><span class="w num"></span><span class="sr num${d>=n&&n?' full':''}">${d}<em>/</em>${n}</span></li>`;}).join('')}</ul>`;
   }else if(!n&&!solo){
-    if(!S.routines.length)h+=`<div class="blank"><b${j('メニューがありません')}>No routines yet</b><button class="btn ink" data-a="add-routine"${j('メニューを作る')}>New routine</button><button class="btn line" data-a="tpl"${j('テンプレートから選ぶ')}>Templates</button></div>`;
+    h+=`<div class="blank"><b${j('メニューがありません')}>No routines yet</b><button class="btn ink" data-a="add-routine"${j('メニューを作る')}>New routine</button><button class="btn line" data-a="tpl"${j('テンプレートから選ぶ')}>Templates</button></div>`;
   }else{
-    const r=solo?dupDay(q.st.max):current,idx=list.indexOf(current),sets=totalSets({items:td.all});
+    const r=solo?dupDay(td.q.st.max):curRoutine(),idx=S.routines.indexOf(curRoutine()),sets=totalSets({items:td.all});
     const last=[...S.sessions].reverse().find(s=>solo?dupPart(s):s.rid===r.id),flip=U.flip?' flip':'';
     const rot=(idx-(n-1)/2)*(n<=5?30:18),from=U.rot==null?rot:U.rot;U.rot=rot;
     h+=`<section class="hero${flip}${boot}" style="--day:${col(r.color)}">${plateArt(`${r.name.toUpperCase()}${SP}${sets} SETS${SP}${solo?`WEEK ${td.q.st.week}${SP}DAY ${td.q.st.day}`:`${td.all.length} EXERCISES`}${SP}${last?`LAST ${fmtDate(last.start)}${SP}`:''}`,rot,from)}
       <dl class="spec lbl"><dt class="dy"${j(jaDate(Date.now()))}>${dateLong(Date.now())}</dt><dt${j('このメニューを前回やった日')}>Last</dt><dd${j(last?`${jaDate(last.start)}・${jaAgo(last.start)}`:'まだ記録なし')}>${last?ago(last.start):'—'}</dd></dl>
       <h1 class="hero-name fit"${j(r.ja||r.name)}>${lines(r.name)}</h1></section>
-    ${n>1?`<div class="rot" role="group" aria-label="Choose routine">${list.map(x=>`<button data-a="pick" data-id="${x.id}" aria-pressed="${x.id===r.id}" style="--c:${col(x.color)}"${j(x.ja||x.name)}><i class="pt"></i><span class="n">${lines(x.name)}</span></button>`).join('')}</div>`:''}
+    ${n>1?`<div class="rot" role="group" aria-label="Choose routine">${S.routines.map(x=>`<button data-a="pick" data-id="${x.id}" aria-pressed="${x.id===r.id}" style="--c:${col(x.color)}"${j(x.ja||x.name)}><i class="pt"></i><span class="n">${lines(x.name)}</span></button>`).join('')}</div>`:''}
     ${dupSeg(td)}${td.all.length?`<ul class="tl${flip}${boot}" style="--day:${col(r.color)}">${td.all.map((x,i)=>{if(x===td.dup)return dupLi(td.q,x);const e=exInfo(x.ex),o=planItem(x),w=o.sets[0]?o.sets[0].w:0,m=x.alternate?Object.assign({},x,{alternate:undefined}):null;
       return `<li style="--i:${i}"${j(`${e.ja||e.name}　${w>0?fw(w)+'kg':'自重'}　${x.sets}セット × ${x.reps}回${o.sug?`　+${o.sug}kg を提案できます（開始後にAPPLYで反映）`:''}`)}>${m?altSeg(x.ex,m,x.alternate,'alt-plan',` data-rid="${r.id}"`):`<span class="nm">${esc(e.name)}</span>`}<span class="w num">${o.sug?ic('arrow',14,2.4):''}${w>0?fw(w):'BW'}${w>0?'<span class="lbl">KG</span>':''}</span><span class="sr num">${x.sets}<em>×</em>${x.reps}</span></li>`;}).join('')}</ul>`:td.mode==='skip'?`<p class="hero-empty"${j(`このメニューはベンチプレスだけです。プログラムの${dupWhenJa(td.q)}`)}>Bench is next on ${dateLong(dts(td.q.due))}</p>`:`<p class="hero-empty"${j('種目がまだありません')}>No exercises yet</p>`}`;
   }
@@ -1816,11 +1841,10 @@ growth(){
 
 },
 menus(){
-  const list=rotation(),next=nextRoutine(list);
-  const ms=Math.max(1,...list.map(totalSets));
-  return `${pageTop('Program','メニュー',list.length?rack(list.map(r=>({h:.45+.55*totalSets(r)/ms,c:col(r.color),w:26,ja:`${r.ja||r.name}　${totalSets(r)}セット`})),U.turn?'grow':'','--rh:84px;--g:4px'):'')}
-  <div class="sec" style="margin-top:12px"><span class="lbl"${j('上から順にまわります')}>Rotation&nbsp;&nbsp;<b>${list.length}</b></span>${list.length>1?`<button class="lbl${U.ord?' hot':''}" data-a="ord"${j(U.ord?'並べ替えを終える':'矢印でローテーションの順番を入れ替える')}>${U.ord?'Done':'Reorder'}</button>`:''}</div>
-  <div data-sort="routines">${list.map((r,i)=>U.ord?`<div class="mrow" data-row style="--c:${col(r.color)}"><span class="grip" data-drag>${ic('grip')}</span><div class="mrow-main"${j(r.ja||r.name)}><i class="pt"></i><span class="row-main"><b>${esc(r.name)}</b><span class="lbl">${r.items.length} EX&nbsp;&nbsp;&nbsp;${totalSets(r)} SETS</span></span></div>${mvBtns('routines',i,list.length)}</div>`:`<div class="mrow" data-row style="--c:${col(r.color)}"><span class="grip" data-drag>${ic('grip')}</span><button class="mrow-main" data-a="edit-routine" data-id="${r.id}"${j(`${r.ja||r.name}　${r.items.length}種目 ${totalSets(r)}セット（タップで編集）`)}><i class="pt"></i><span class="row-main"><b>${esc(r.name)}${r===next?`<span class="lbl"${j('次にやるメニュー')}>Next</span>`:''}</b><span class="lbl">${r.items.length} EX&nbsp;&nbsp;&nbsp;${totalSets(r)} SETS</span></span>${ic('right',18)}</button></div>`).join('')}</div>
+  const ms=Math.max(1,...S.routines.map(totalSets));
+  return `${pageTop('Program','メニュー',S.routines.length?rack(S.routines.map(r=>({h:.45+.55*totalSets(r)/ms,c:col(r.color),w:26,ja:`${r.ja||r.name}　${totalSets(r)}セット`})),U.turn?'grow':'','--rh:84px;--g:4px'):'')}
+  <div class="sec" style="margin-top:12px"><span class="lbl"${j('上から順にまわります')}>Rotation&nbsp;&nbsp;<b>${S.routines.length}</b></span>${S.routines.length>1?`<button class="lbl${U.ord?' hot':''}" data-a="ord"${j(U.ord?'並べ替えを終える':'矢印でローテーションの順番を入れ替える')}>${U.ord?'Done':'Reorder'}</button>`:''}</div>
+  <div data-sort="routines">${S.routines.map((r,i)=>U.ord?`<div class="mrow" data-row style="--c:${col(r.color)}"><span class="grip" data-drag>${ic('grip')}</span><div class="mrow-main"${j(r.ja||r.name)}><i class="pt"></i><span class="row-main"><b>${esc(r.name)}</b><span class="lbl">${r.items.length} EX&nbsp;&nbsp;&nbsp;${totalSets(r)} SETS</span></span></div>${mvBtns('routines',i,S.routines.length)}</div>`:`<div class="mrow" data-row style="--c:${col(r.color)}"><span class="grip" data-drag>${ic('grip')}</span><button class="mrow-main" data-a="edit-routine" data-id="${r.id}"${j(`${r.ja||r.name}　${r.items.length}種目 ${totalSets(r)}セット（タップで編集）`)}><i class="pt"></i><span class="row-main"><b>${esc(r.name)}${r.id===S.nextId?`<span class="lbl"${j('次にやるメニュー')}>Next</span>`:''}</b><span class="lbl">${r.items.length} EX&nbsp;&nbsp;&nbsp;${totalSets(r)} SETS</span></span>${ic('right',18)}</button></div>`).join('')}</div>
   ${S.dup?`<div class="sec"><span class="lbl"${j('いまのローテーションに重ねて行うプログラム')}>On top of the rotation</span></div>${dupRow()}`:''}
   <div class="gap2"></div><div class="split"><button class="btn line" data-a="add-routine"${j('メニューを追加')}>${ic('plus',18)}New routine</button><button class="btn line" data-a="tpl"${j('テンプレート（分割法のひな形）から作る・いまの構成を保存する')}>Templates</button></div>
   <div class="gap"></div><button class="btn line block" data-a="lib" data-kind="browse"${j(`種目ライブラリ（${LIB.length+S.custom.length}種目）を見る・お気に入りやオリジナル種目を管理する`)}>Exercise library<span class="num" style="font-size:16px;opacity:.6">${LIB.length+S.custom.length}</span></button>`;
@@ -2036,6 +2060,9 @@ function condHtml(s){
   <div class="q"><span class="lbl"${j('痛みや違和感があった場所（あればタップ）')}><span>Pain</span><span>${pain.length?`<b>${pain.length}</b>`:'None'}</span></span><div class="wrapchips">${PAINS.map(([p,ja])=>`<button class="chip" data-a="pain" data-p="${p}" aria-pressed="${pain.includes(p)}"${j(ja)}>${p}</button>`).join('')}</div></div>
   <div class="q"><span class="lbl"${j('メモ（気づいたこと・次回への申し送り）')}><span>Note</span></span><textarea class="field area" data-in="snote" rows="3" maxlength="400" placeholder="—" aria-label="Session note">${esc(s.note||'')}</textarea></div>`;
 }
+const nextRoutine=()=>S.routines.find(r=>r.id===S.nextId);
+const nextJa=r=>`次のメニュー：${r.ja||r.name}`;
+const nextName=r=>`<i class="pt" style="--pc:${col(r.color)}"></i>${esc(r.name)}`;
 function renderSummary(){
   const el=$('#summary'),u=U.summary,s=u&&S.sessions.find(x=>x.id===u);
   if(!s){U.summary=null;el.classList.remove('open');el.dataset.id='';return;}
@@ -2069,7 +2096,7 @@ function renderSummary(){
     <div class="sec"><span class="lbl"${j('今日の内容と、前回との比較')}>Exercises</span>${upN?`<span class="lbl"${j(`前回より上の種目：${upN}`)}><b>${upN}</b> up</span>`:''}</div>
     ${[...its.filter(o=>o.up),...its.filter(o=>!o.up)].map(({x,ws,c,up:u2})=>{const nw=x.sets.length-ws.length,xs=x.sets.filter(t=>!t.wu).length?x.sets.filter(t=>!t.wu):x.sets,top=xs.reduce((b,t)=>e1(t.w,t.r)>e1(b.w,b.r)||(t.w===b.w&&t.r>b.r)?t:b,xs[0]),o=sgOf.get(x),p=prOf.get(x);
       return `<div class="kv" style="--i:${k++}"${j(`${nj(x)||nm(x)}　${ws.length}セット${nw?`（ほかにウォームアップ ${nw}セット）`:''}　${top?`いちばん良かったセット：${top.w>0?fw(top.w)+'kg':'自重'}×${top.r}回`:'成功したセットなし'}${p?`　自己ベスト更新：${p.lj} ${p.val}${p.unit==='KG'?'kg':'回'}（+${p.dj}）`:''}${c?`　前回比 ${sgn(c.d)}${f1(Math.abs(c.d))}${c.un==='KG'?'kg（推定1RM）':'回'}`:''}${o?`　${o.ja}`:''}`)}><span class="nm"><span class="t">${u2?'<i class="pt"></i>':''}${esc(nm(x))}${p?'<span class="pr">PR</span>':''}</span><span class="lbl">${ws.length} sets${nw?`&nbsp;&nbsp;·&nbsp;&nbsp;${nw} warm-up`:''}${c&&c.d?`&nbsp;&nbsp;·&nbsp;&nbsp;<b>${sgn(c.d)}${f1(Math.abs(c.d))}</b>`:''}</span></span><span class="v"><b>${top?wr(top):'—'}</b><span class="lbl">${o?o.note:top?'Top set':'No completed sets'}</span></span></div>`;}).join('')}
-    ${nextR?`<div class="kv" style="--i:${k++}"${j(`次のメニュー：${nextR.ja||nextR.name}`)}><span class="nm"><span class="t"><i class="pt" style="--pc:${col(nextR.color)}"></i>${esc(nextR.name)}</span></span><span class="v"><span class="lbl">Up next</span></span></div>`:''}
+    ${nextR?`<div class="kv" id="sum-next" style="--i:${k++}"${j(nextJa(nextR))}><span class="nm"><span class="t">${nextName(nextR)}</span></span><span class="v"><span class="lbl">Up next</span></span></div>`:''}
     ${s.kind==='custom'?`<div class="gap2"></div><button class="btn line block" data-a="save-routine"${j('この内容をメニューとして保存（ローテーションの最後に追加）')}>${ic('plus',18)}Save as routine</button>`:''}
     <div class="sec"><span class="lbl"${j('体調の記録（任意）')}>How was it</span></div><div id="sum-q">${condHtml(s)}</div>
     <div class="dash" style="--i:${k++}"><div${j(`週の目標（${S.goals.week}回）を連続で達成した週の数`)}><span class="lbl">Streak</span><span class="v">${streak()}<span class="lbl">WK</span></span></div><div${j(`これまでの総量：${fmtKg(before)}kg → ${fmtKg(after)}kg（今日 +${fmtKg(v)}kg）`)}><span class="lbl">Lifetime&nbsp;&nbsp;<b>+${fmtKg(v)}</b></span><span class="v">${odo(after,7,String(Math.round(before)).padStart(7,'0'))}<span class="lbl">KG</span></span></div></div>
@@ -2259,7 +2286,7 @@ function startDock(){
    anything being typed or edited are left alone; only a start date that has gone by is moved on in an unsaved plan */
 function dayTurn(){
   const k=dk(Date.now());if(!U.day||U.day===k)return false;
-  sheets.forEach(d=>{if(d.type!=='dup')return;d.arm=false;d.near='';const f=d.f;if(f&&f.neu&&f.start<k&&f.days.length)f.start=f.set?dayOn(f.days,k):dupFirst(f.days);});
+  sheets.forEach(d=>{if(d.type!=='dup')return;d.arm=false;d.near='';const f=d.f;if(f&&f.neu&&f.start<k&&f.days.length)f.start=k;});
   renderMain(true);sheets.forEach(d=>{if(d.type==='dup')renderSheet(d);});
   const b=$('#sum-dup'),s=b&&S.sessions.find(s=>s.id===U.summary);if(s)b.innerHTML=dupSess(s);
   return true;
@@ -2283,7 +2310,7 @@ const qSess=()=>{const d=topSheet();if(d&&d.type==='sess')return S.sessions.find
 function qRender(s){const d=topSheet();if(d&&d.type==='sess'){renderSheet(d);return;}const q=$('#sum-q');if(q)q.innerHTML=condHtml(s);}
 function seFinish(d){
   const s=S.sessions.find(x=>x.id===d.id);
-  if(s){s.items=s.items.filter(x=>x.sets.length||(x.miss||[]).length);syncSessionMax(S,s);if(!s.items.length){S.sessions=S.sessions.filter(x=>x!==s);S.deleted.push(s.id);}else s.at=Date.now();cloudQueue('s_'+s.id);}
+  if(s){s.items=s.items.filter(x=>x.sets.length||(x.miss||[]).length);syncSessionMax(S,s);syncChestTurn(s);if(!s.items.length){S.sessions=S.sessions.filter(x=>x!==s);S.deleted.push(s.id);}else s.at=Date.now();cloudQueue('s_'+s.id);}
   S.sessions.sort((a,b)=>a.start-b.start);recalcPR();save();
 }
 async function download(name,data){
@@ -2299,17 +2326,16 @@ async function download(name,data){
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}`;};
 
 /* ── actions ── */
-/* a new program waits for the first bench day of a week, so that week one runs in order */
-const dupFirst=list=>dayOn([Math.min(...list)],dk(Date.now()));
-const dupPrev=(list,k)=>{let i=0;do k=dadd(k,-1);while(!list.includes(wdOf(k))&&++i<7);return k;};
+/* Today is always a valid starting point, including a day outside the forecast. */
+const dupPrev=(list,k)=>{const today=dk(Date.now());let i=0;do k=dadd(k,-1);while(k>today&&!list.includes(wdOf(k))&&++i<7);return k;};
 const dupGoal=base=>Math.min(500,rdTo(round2(base*DUP.goal/DUP.ref),2.5));
 const dupHeld=()=>{const b=dupBusy();if(b)say('Finish the current workout first');return b;};
 /* the sheet edits a draft; the program changes only when it is saved */
-const dupDraft=p=>p?{days:[...p.days],start:p.start,base:p.base,goal:p.goal,rest:p.rest,lock:!!dupNow().last,own:true,set:true,rpe:!S.settings.rpe}:{neu:true,days:[...DUP.days],start:dupFirst(DUP.days),base:DUP.ref,goal:DUP.goal,rest:DUP.rest,rpe:!S.settings.rpe};
+const dupDraft=p=>p?{days:[...p.days],start:p.start,base:p.base,goal:p.goal,rest:p.rest,lock:!!dupNow().last,own:true,set:true,rpe:!S.settings.rpe}:{neu:true,days:[...DUP.days],start:dk(Date.now()),base:DUP.ref,goal:DUP.goal,rest:DUP.rest,rpe:!S.settings.rpe};
 const dupOpen=(d,f)=>{d.f=f;d.arm=false;d.near='';renderSheet(d);d.el.querySelector('.sheet-body').scrollTop=0;};
 /* choosing a routine while the bench stands alone puts the routine back into the day */
 function unSolo(){const t=todayOf(curRoutine());if(S.active||t.mode!=='solo'||t.modes.length<2)return false;S.dup.pick={k:t.q.today,m:t.q.st.max?'off':'both'};save();return true;}
-function pickBy(d){const list=rotation(),n=list.length;if(unSolo()){U.flip=true;Snd.tick(d);renderMain(true);return;}if(n<2||S.active)return;const i=list.indexOf(curRoutine(list)),k=i+d;if(k<0||k>=n)return;U.pick=list[k].id;U.flip=true;Snd.tick(d);renderMain(true);}
+function pickBy(d){const n=S.routines.length;if(unSolo()){U.flip=true;Snd.tick(d);renderMain(true);return;}if(n<2||S.active)return;const i=S.routines.indexOf(curRoutine()),k=i+d;if(k<0||k>=n)return;U.pick=S.routines[k].id;U.flip=true;Snd.tick(d);renderMain(true);}
 const A={
 tab(el){if(U.tab===el.dataset.tab){$('#view').scrollTo({top:0,behavior:'smooth'});return;}U.tab=el.dataset.tab;U.rot=null;U.turn=true;U.flip=U.tab==='home';renderMain(false);},
 settings(){openSheet({type:'settings',full:true});},
@@ -2317,7 +2343,12 @@ pick(el){const r=curRoutine();if(!unSolo()&&r&&r.id===el.dataset.id)return;U.pic
 start(el){const rc=el.getBoundingClientRect();
   /* never begin a day other than the one that was on screen */
   if(dayTurn()&&S.dup){say('New day · check the plan');return;}
-  const r=curRoutine(),a=S.active?null:buildToday(r);if(!a)return;S.active=a;U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(a.color),speed:480});refresh();},
+  const r=curRoutine(),a=S.active?null:buildToday(r);if(!a)return;
+  if(a.items[0]?.dup?.chest){
+    const q=dupNow();
+    if(!q.now){openSheet({type:'dup',full:true,chestId:r.id,near:dupNear(q)});return;}
+  }
+  S.active=a;U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(a.color),speed:480});refresh();},
 resume(){U.workoutOpen=true;wake();renderAll();},
 minimize(){U.workoutOpen=false;renderAll();},
 step(el){const t=liveSet();if(!t)return;const f=el.dataset.f,d=+el.dataset.d;if(f==='w')t.w=Math.max(0,round2(t.w+d*exSetting(S.active.items[S.active.cur].ex,'step')));else t.r=Math.max(1,t.r+d);
@@ -2374,7 +2405,7 @@ sug(){const x=S.active&&S.active.items[S.active.cur];if(!x||!x.sug)return;const 
 adj(){const a=S.active,x=a&&a.items[a.cur],i=x?x.sets.findIndex(open):-1,v=i>=0?dupAdvice(x,i):null;if(!v)return;const t=x.sets[i],on=t.w===v.to;
   if(on){t.w=t.pw;delete t.adj;}else{t.w=v.to;t.adj=1;}Snd.tick(on===v.d>0?-1:1);refresh();},
 match(){const a=S.active,x=a.items[a.cur],i=x.sets.findIndex(open);if(i<0)return;const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(!pd)return;x.sets.forEach(t=>{if(open(t)&&!t.wu){t.w=pd.w;t.pw=pd.w;}});Snd.tick(1);refresh();},
-mv(el){const l=el.dataset.l,i=+el.dataset.i,to=i+(+el.dataset.d);const arr=l==='routines'?rotation():l==='items'?S.routines.find(x=>x.id===topSheet().rid).items:S.active.items;if(to<0||to>=arr.length)return;SORT[l](i,to);U.rot=null;Snd.tick(+el.dataset.d);refresh();},
+mv(el){const l=el.dataset.l,i=+el.dataset.i,to=i+(+el.dataset.d);const arr=l==='routines'?S.routines:l==='items'?S.routines.find(x=>x.id===topSheet().rid).items:S.active.items;if(to<0||to>=arr.length)return;SORT[l](i,to);U.rot=null;Snd.tick(+el.dataset.d);refresh();},
 ord(){U.ord=!U.ord;renderMain(true);},
 /* choose the alternating main lift: before the start it reorders the plan, during the workout it swaps today's item */
 'alt-plan'(el){const r=S.routines.find(q=>q.id===el.dataset.rid);if(!r)return;const i=r.items.findIndex(y=>y.alternate&&(y.ex===el.dataset.ex||y.alternate.ex===el.dataset.ex));if(i<0||r.items[i].ex===el.dataset.ex)return;const m=r.items[i],alt=m.alternate,main=Object.assign({},m);delete main.alternate;r.items[i]=Object.assign({},alt,{alternate:main});Snd.tick(1);save();renderMain(true);},
@@ -2393,7 +2424,7 @@ finish(){const a=S.active;if(!a)return;while(sheets.length)closeSheet();
   const s={id:a.id,rid:a.rid,name:a.name,ja:a.ja||'',color:a.color,start:a.start,end:now,at:now,items:a.items.map(x=>{const o={ex:x.ex,name:nm(x),reps:x.reps,sets:x.sets.filter(t=>t.done).map(t=>{const q={w:t.w,r:t.r};if(t.pr)q.pr=1;if(t.rpe)q.rpe=t.rpe;if(t.wu)q.wu=1;if(t.at)q.at=1;return q;})};if(x.note)o.note=x.note;if(x.max)o.max=1;const ms=x.sets.filter(t=>t.miss).map(t=>t.w);if(ms.length)o.miss=ms;if(x.dup){o.dup=clone(x.dup);o.dup.ok=dupFull(o)?1:0;}return o;}).filter(x=>x.sets.length||(x.miss||[]).length)};
   if(a.kind)s.kind=a.kind;
   /* only the program's bench was done out of a day it had been added to: that day is still to come */
-  if(!a.kind&&s.items.length===1&&s.items[0].dup&&!s.items[0].dup.rep){const d=dupDay();Object.assign(s,{rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color});}
+  if(!a.kind&&s.items.length===1&&s.items[0].dup&&!s.items[0].dup.rep&&!s.items[0].dup.chest){const d=dupDay();Object.assign(s,{rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color});}
   if(a.cond)s.cond=a.cond;if(a.note)s.note=a.note;
   if(!s.items.length)return A.discard();
   /* a max test files its best made attempt as a tested max */
@@ -2407,9 +2438,10 @@ finish(){const a=S.active;if(!a)return;while(sheets.length)closeSheet();
       if(played){const before=clone(main),{alternate,...current}=main;
         routine.items[mi]=played.ex===main.ex?{...alternate,alternate:current}:main;
         altUndo={rid:routine.id,i:mi,before,after:clone(routine.items[mi])};}}
-    S.nextId=S.routines[(i+1)%S.routines.length].id;
+    if(!dupPart(s)?.dup?.chest)S.nextId=S.routines[(i+1)%S.routines.length].id;
   }
   S.undo={sid:s.id,sig:sigOf(s),prevNext,active:snap,altUndo};
+  syncChestTurn(s);
   U.summary=s.id;U.tab='home';save();cloudQueue('s_'+s.id);renderAll(false);
   /* the close: the lamp swings across the finished plate and it throws sparks once */
   Snd.fin();buzz([30,50,30,50,90]);Plate.sweep(-2.3,1900,true);
@@ -2449,7 +2481,7 @@ discard(){while(sheets.length)closeSheet();S.active=null;U.workoutOpen=false;U.e
 cond(el){const s=qSess();if(!s)return;const c=s.cond=s.cond||{},k=el.dataset.k,v=+el.dataset.v;if(c[k]===v)delete c[k];else c[k]=v;Snd.tick(1);touch(s);qRender(s);},
 pain(el){const s=qSess();if(!s)return;const c=s.cond=s.cond||{},p=el.dataset.p,a=c.pain=c.pain||[],i=a.indexOf(p);if(i>=0)a.splice(i,1);else a.push(p);touch(s);qRender(s);},
 sess(el){openSheet({type:'sess',id:el.dataset.id,full:true});},
-'sess-del'(){const d=topSheet();if(!d.arm){d.arm=true;renderSheet(d);return;}S.sessions=S.sessions.filter(s=>s.id!==d.id);if(S.undo&&S.undo.sid===d.id)S.undo=null;Object.keys(S.maxes).forEach(k=>{S.maxes[k]=S.maxes[k].filter(m=>m.sid!==d.id);if(!S.maxes[k].length)delete S.maxes[k];});S.deleted.push(d.id);closeSheet();cloudQueue('s_'+d.id);recalcPR();refresh();},
+'sess-del'(){const d=topSheet();if(!d.arm){d.arm=true;renderSheet(d);return;}syncChestTurn(S.sessions.find(s=>s.id===d.id),true);S.sessions=S.sessions.filter(s=>s.id!==d.id);if(S.undo&&S.undo.sid===d.id)S.undo=null;Object.keys(S.maxes).forEach(k=>{S.maxes[k]=S.maxes[k].filter(m=>m.sid!==d.id);if(!S.maxes[k].length)delete S.maxes[k];});S.deleted.push(d.id);closeSheet();cloudQueue('s_'+d.id);recalcPR();refresh();},
 'se-edit'(){const d=topSheet();d.edit=true;d.arm=false;d.onClose=()=>{if(d.edit){d.edit=false;seFinish(d);}};renderSheet(d);},
 'se-done'(){const d=topSheet();d.edit=false;seFinish(d);if(!S.sessions.some(s=>s.id===d.id))closeSheet();renderAll();},
 'se-date'(el){const s=qSess();if(!s)return;const dd=+el.dataset.d*DAY;if(sod(s.start+dd)>sod(Date.now()))return;s.start+=dd;s.end+=dd;const k=dk(s.start);S.rests=S.rests.filter(x=>x!==k);touch(s);renderSheet(topSheet());},
@@ -2508,7 +2540,7 @@ rdel(){const d=topSheet();if(!d.arm){d.arm=true;renderSheet(d);return;}S.routine
 dup(){openSheet({type:'dup',full:true,f:S.dup?null:dupDraft()});},
 'dup-back'(){while(sheets.length)closeSheet();A.resume();},
 'dup-day'(el){const d=topSheet(),f=d.f,v=+el.dataset.v,i=f.days.indexOf(v);if(i<0&&f.days.length>2){say('Three days · take one off first');return;}if(i>=0)f.days.splice(i,1);else f.days.push(v);
-  if(f.days.length&&!f.lock)f.start=f.set?dayOn(f.days,f.start):dupFirst(f.days);Snd.tick(i>=0?-1:1);renderSheet(d);},
+  if(f.days.length&&!f.lock&&f.set&&f.start>dk(Date.now()))f.start=dayOn(f.days,f.start);Snd.tick(i>=0?-1:1);renderSheet(d);},
 'dup-date'(el){const d=topSheet(),f=d.f,to=+el.dataset.d>0?dayOn(f.days,dadd(f.start,1)):dupPrev(f.days,f.start);if(to<dk(Date.now()))return;f.start=to;f.set=true;Snd.tick(+el.dataset.d);renderSheet(d);},
 'dup-num'(el){const d=topSheet(),f=d.f,k=el.dataset.f,base=k==='base';openSheet({type:'pad',label:base?'Est. 1RM':'Goal',ja:base?'いまの推定MAX（kg）':'8週間後の目標（kg）',unit:'KG',str:fw(f[k]),fresh:true,decimal:true,step:2.5,
   onOk:v=>{if(v>0){f[k]=Math.max(20,Math.min(500,round2(v)));if(!base)f.own=true;else if(!f.own)f.goal=dupGoal(f.base);}renderSheet(d);}});},
@@ -2518,16 +2550,26 @@ dup(){openSheet({type:'dup',full:true,f:S.dup?null:dupDraft()});},
   /* the estimate it began with stays what it was once the first day is in the log */
   const p=S.dup,lock=!!q.last,moved=String(days)!==String(p.days)||(!lock&&f.start!==p.start);Object.assign(p,{days,base:f.base,goal:f.goal,rest:f.rest});if(!lock)Object.assign(p,{start:f.start,base0:f.base});if(moved)p.move=null;d.f=null;refresh();say('Plan updated');},
 'dup-edit'(){if(dupHeld())return;const d=topSheet();dupOpen(d,dupDraft(S.dup));},
-'dup-new'(){if(dupHeld())return;const d=topSheet(),q=dupNow(),x=dupPart(q&&q.log.get(DUP_N-1),DUP_N-1),f=dupDraft();f.base=Math.max(20,x&&dupBest(x)||S.dup.base);f.goal=dupGoal(f.base);f.rest=S.dup.rest;f.days=[...S.dup.days];f.start=dupFirst(f.days);dupOpen(d,f);},
+'dup-new'(){if(dupHeld())return;const d=topSheet(),q=dupNow(),x=dupPart(q&&q.log.get(DUP_N-1),DUP_N-1),f=dupDraft();f.base=Math.max(20,x&&dupBest(x)||S.dup.base);f.goal=dupGoal(f.base);f.rest=S.dup.rest;f.days=[...S.dup.days];f.start=dk(Date.now());dupOpen(d,f);},
 'dup-move'(el){if(dupHeld())return;const d=topSheet(),q=dupNow();if(!q||q.over)return;const to=dadd(q.due<q.today?q.today:q.due,+el.dataset.d);if(to<q.today||to<=q.last)return;S.dup.move={n:q.n,d:to};d.near='';Snd.tick(+el.dataset.d);refresh();},
 'dup-mode'(el){if(dayTurn())return;const t=todayOf(curRoutine());if(S.active||!t.modes.includes(el.dataset.m)||t.mode===el.dataset.m)return;S.dup.pick={k:t.q.today,m:el.dataset.m};U.flip=true;Snd.tick(1);save();renderMain(true);},
 /* a session begun before its day, straight after the last one, asks once more */
 'dup-start'(el){const d=topSheet(),q=dupNow();if(!q||q.over)return;if(S.active){say('Finish the current workout first');return;}
-  const gap=q.last?Math.round((dts(q.today)-dts(q.last))/DAY):9;if(gap<2&&q.due>q.today&&!d.near){d.near=gap>0?'yesterday':'today';renderSheet(d);return;}
-  const rc=el.getBoundingClientRect();S.active=dupSession(q);while(sheets.length)closeSheet();U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(S.active.color),speed:480});refresh();},
-'dup-pause'(){if(dupHeld())return;const q=dupNow(),p=S.dup;if(!p)return;if(p.paused){p.paused=null;if(!q.over&&q.due<q.today)p.move={n:q.n,d:dayOn(p.days,q.today)};say('Program resumed');}else{p.paused=dk(Date.now());say('Program paused');}refresh();const b=topSheet()&&topSheet().el.querySelector('.sheet-body');if(b)b.scrollTop=0;},
+  const near=dupNear(q);if(near&&!q.now&&!d.near){d.near=near;renderSheet(d);return;}
+  const chest=d.chestId&&d.near&&S.routines.find(r=>r.id===d.chestId&&chestDay(r));
+  const rc=el.getBoundingClientRect();S.active=chest&&q.live?buildToday(chest):dupSession(q);while(sheets.length)closeSheet();U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(S.active.color),speed:480});refresh();},
+'dup-pause'(){if(dupHeld())return;const q=dupNow(),p=S.dup;if(!p)return;if(p.paused){p.paused=null;if(!q.over&&q.due<q.today)p.move={n:q.n,d:q.today};say('Program resumed');}else{p.paused=dk(Date.now());say('Program paused');}refresh();const b=topSheet()&&topSheet().el.querySelector('.sheet-body');if(b)b.scrollTop=0;},
 'dup-end'(){if(dupHeld())return;const d=topSheet();if(!d.arm){d.arm=true;renderSheet(d);return;}S.dup=null;closeSheet();U.rot=null;refresh();say('Program ended');},
-'dup-count'(el){const s=S.sessions.find(s=>s.id===el.dataset.id),x=dupPart(s);if(!x)return;x.dup.ok=+el.dataset.v;x.dup.man=dupSets(x);Snd.tick(1);touch(s);const b=$('#sum-dup');if(b&&U.summary===s.id)b.innerHTML=dupSess(s);renderMain(true);sheets.forEach(renderSheet);},
+'dup-count'(el){
+  const s=S.sessions.find(s=>s.id===el.dataset.id),x=dupPart(s);if(!x)return;
+  const prev=S.nextId;x.dup.ok=+el.dataset.v;x.dup.man=dupSets(x);Snd.tick(1);touch(s);
+  if(U.summary===s.id){
+    const b=$('#sum-dup'),row=$('#sum-next'),r=nextRoutine();
+    if(b)b.innerHTML=dupSess(s);
+    if(prev!==S.nextId&&row&&r){row.dataset.ja=nextJa(r);row.querySelector('.t').innerHTML=nextName(r);}
+  }
+  renderMain(true);sheets.forEach(renderSheet);
+},
 tpl(){openSheet({type:'tpl',full:true,view:null});},
 'tpl-view'(el){const d=topSheet();d.view=el.dataset.id||null;d.arm=false;renderSheet(d);const b=d.el.querySelector('.sheet-body');if(b)b.scrollTop=0;},
 'tpl-one'(el){const d=topSheet(),t=[...TEMPLATES,...S.templates].find(x=>x.id===d.view);if(!t)return;const r=Object.assign(clone(t.routines[+el.dataset.i]),{id:uid()});S.routines.push(r);if(S.routines.length===1)S.nextId=r.id;refresh();say('Added to rotation');},
@@ -2780,16 +2822,7 @@ $('#view').addEventListener('scroll',()=>{if(U.tab==='home')Plate.scroll($('#vie
 $('#summary').addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('sum-body'))Plate.scroll(e.target.scrollTop);},{passive:true,capture:true});
 
 /* drag to reorder */
-/* The reorder controls use visible indices. Leave held days in their slots. */
-function moveRoutine(from,to){
-  const list=rotation();
-  if(!list[from]||!list[to])return;
-  if(list===S.routines)return move(list,from,to);
-  const slots=list.map(r=>S.routines.indexOf(r));
-  move(list,from,to);
-  slots.forEach((slot,i)=>{S.routines[slot]=list[i];});
-}
-const SORT={routines:moveRoutine,items:(f,t)=>move(S.routines.find(x=>x.id===topSheet().rid).items,f,t),session:(f,t)=>{const a=S.active,cur=a.items[a.cur];move(a.items,f,t);a.cur=a.items.indexOf(cur);$('#w-inner').dataset.k='';}};
+const SORT={routines:(f,t)=>move(S.routines,f,t),items:(f,t)=>move(S.routines.find(x=>x.id===topSheet().rid).items,f,t),session:(f,t)=>{const a=S.active,cur=a.items[a.cur];move(a.items,f,t);a.cur=a.items.indexOf(cur);$('#w-inner').dataset.k='';}};
 function move(arr,f,t){arr.splice(t,0,arr.splice(f,1)[0]);}
 document.addEventListener('pointerdown',e=>{
   const hd=e.target.closest('[data-drag]');if(!hd)return;const list=hd.closest('[data-sort]'),row=hd.closest('[data-row]');if(!list||!row)return;
