@@ -200,7 +200,13 @@ await step('8-week bench program',async()=>{
   await tap(top+'[data-a="dup-save"]',600);
   const p=st().dup;
   ok('DUP: preset 125 / 130 kg and 5 minute alert',p&&p.base===125&&p.goal===130&&p.rest===300);
-  await tap('[data-a="pick"][data-id="r1"]',400);
+  const visible=selector=>[...$$(selector)].map(e=>e.dataset.id).join(',');
+  const today=()=>visible('#view [data-a="pick"]');
+  const program=()=>visible('#view [data-sort="routines"] [data-a="edit-routine"]');
+  // The earlier custom-day step also saved a fifth, dynamically named routine.
+  const custom=before.routines[4].id,all=['r1','r2','r3','r4',custom].join(','),live=['r2','r3','r4',custom].join(',');
+  ok('DUP: today omits chest and keeps the custom routine',today()===live,today());
+  await tap('[data-a="pick"][data-id="r2"]',400);
   ok('DUP: today shows the first session',!!q('.tl .dp')&&!!q('[data-a="dup-mode"][data-m="solo"]'));
   await tap('[data-a="dup-mode"][data-m="solo"]',350);await tap('[data-a="start"]',600);
   const a=st().active,x=a.items[0];
@@ -227,15 +233,21 @@ await step('8-week bench program',async()=>{
   await tap('#summary [data-a="reopen"]',500);
   ok('DUP: back to workout rolls back progress',!last()&&st().active.items[0].dup.n===0);
   await tap('#workout [data-a="finish"]',1200);await tap('#summary [data-a="sum-close"]',600);
-  await tap('[data-tab="menus"]');await tap('#view [data-a="dup"]',500);
+  ok('DUP: no regular chest between bench sessions',today()===live&&!q('#view [data-a="dup-mode"]'),today());
+  await tap('[data-tab="menus"]');
+  ok('DUP: Program matches Today',program()===live,program());
+  await tap('#view [data-a="dup"]',500);
   ok('DUP: one complete, second is next', $$(top+'.pgm .ce.done').length===1&&q(top+'.pgm .ce.cur')?.dataset.n==='1');
   await tap(top+'[data-a="dup-pause"]');
   ok('DUP: pause keeps progress',!!st().dup.paused&&!!last());
+  ok('DUP: pause restores all routines',program()===all,program());
   await tap(top+'[data-a="dup-pause"]');
+  ok('DUP: resume automatically holds chest again',program()===live,program());
   await tap(top+'[data-a="dup-end"]');
   ok('DUP: end is confirmed',!!st().dup);
   await tap(top+'[data-a="dup-end"]',500);
   ok('DUP: end keeps the log and original plans',!st().dup&&!!last()&&JSON.stringify(st().routines)===routines);
+  ok('DUP: end restores chest',program()===all,program());
 });
 ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
 document.title='SELFTEST '+(fails?'FAIL':'PASS');

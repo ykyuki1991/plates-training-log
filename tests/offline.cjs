@@ -11,7 +11,10 @@ const server=http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(mode
 server.on('connection',s=>{sockets.add(s);s.on('close',()=>sockets.delete(s));});
 const up=port=>new Promise(ok=>server.listen(port||0,'127.0.0.1',()=>ok(server.address().port))),down=()=>new Promise(ok=>{server.close(ok);sockets.forEach(s=>s.destroy());});
 const port=await up(),url='http://localhost:'+port+BASE,dir=fs.mkdtempSync(path.join(os.tmpdir(),'plates-offline-'));
-const c=await (engine==='webkit'?webkit:chromium).launchPersistentContext(dir,{executablePath:engine==='webkit'?'/Users/yuki/Library/Caches/ms-playwright/webkit-2359/pw_run.sh':'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,viewport:{width:390,height:844}});
+const browser=engine==='webkit'?webkit:chromium;
+const local=engine==='webkit'?path.join(os.homedir(),'Library/Caches/ms-playwright/webkit-2359/pw_run.sh'):'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const executablePath=process.env.BROWSER_PATH||(fs.existsSync(local)?local:browser.executablePath());
+const c=await browser.launchPersistentContext(dir,{executablePath,headless:true,viewport:{width:390,height:844}});
 let p=await c.newPage();const results=[],errors=[];const watch=q=>q.on('pageerror',e=>errors.push(e.message));watch(p);
 async function run(name,fn){try{const info=await fn();assert.deepEqual(errors,[]);results.push(Object.assign({name,ok:true},info?{info}:{}));}catch(e){results.push({name,ok:false,error:e.message});}console.error(name,results.at(-1).ok,results.at(-1).error||results.at(-1).info||'');}
 const ready=()=>p.locator('[data-a=start],[data-a=resume]').first().waitFor({timeout:15000});
@@ -60,6 +63,10 @@ await run('DUP: the program, effort and next working set survive an offline rest
   assert.equal(saved.sessions.at(-1).items[0].dup.ok,1);
   assert.equal(saved.nextId,first.nextId);
   await p.reload({waitUntil:'domcontentloaded'});
+  await p.locator('[data-a=pick][aria-pressed=true]').waitFor();
+  assert.deepEqual(await p.locator('[data-a=pick]').evaluateAll(bs=>bs.map(b=>b.dataset.id)),['r2','r3','r4']);
+  assert.equal(await p.locator('[data-a=pick][aria-pressed=true]').getAttribute('data-id'),'r2');
+  assert.deepEqual((await load()).routines,first.routines);
   await click('[data-tab=menus]');await click('#view [data-a=dup]');
   await p.locator('.sheet-wrap.in .pgm .cur[data-n="1"]').waitFor({timeout:6000});
  }finally{await up(port);}
