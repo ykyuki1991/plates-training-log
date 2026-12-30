@@ -41,9 +41,9 @@ await run('A signal too weak to answer falls back within seconds',async()=>{awai
 await run('A server error shows the kept build and never replaces it',async()=>{mode='broken';await p.reload();assert.equal(await p.title(),'PLATES NEXT');await p.waitForTimeout(300);await down();await p.reload();assert.equal(await p.title(),'PLATES NEXT');});
 await run('Other caches on the same origin are left alone',async()=>{mode='ok';await up(port);await p.goto(url);const left=await p.evaluate(async()=>{await caches.open('someone-else');await caches.open('plates-offline-0');const r=await navigator.serviceWorker.getRegistration();await r.unregister();location.reload();}).catch(()=>{});await p.waitForTimeout(500);await ready().catch(()=>{});await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await p.waitForFunction(async()=>!(await caches.keys()).includes('plates-offline-0'),null,{timeout:20000});assert((await p.evaluate(()=>caches.keys())).includes('someone-else'));});
 await run('DUP: the program, effort and next working set survive an offline restart',async()=>{
- // This server and browser profile are unique to this run. Start a fresh Sunday after the prior offline checks.
+ // This server and browser profile are unique to this run. Start on Wednesday after the prior offline checks.
  await p.evaluate(()=>localStorage.removeItem('plates-training-log.v1'));
- await p.clock.setFixedTime(new Date(2027,0,3,12));
+ await p.clock.setFixedTime(new Date('2026-12-30T12:00:00+09:00'));
  await p.reload({waitUntil:'domcontentloaded'});await ready();
  const load=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('plates-training-log.v1')));
  const click=s=>p.locator(s).last().click({timeout:6000});
@@ -75,6 +75,14 @@ await run('DUP: the program, effort and next working set survive an offline rest
   assert.deepEqual((await load()).routines,first.routines);
   await click('[data-tab=menus]');await click('#view [data-a=dup]');
   await p.locator('.sheet-wrap.in .pgm .cur[data-n="1"]').waitFor({timeout:6000});
+  await p.clock.setFixedTime(new Date('2026-12-31T12:00:00+09:00'));
+  await p.reload({waitUntil:'domcontentloaded'});
+  await click('[data-a=pick][data-id=r4]');await click('[data-a=start]');
+  const legs=(await load()).active;
+  assert.equal(legs.rid,'r4');
+  assert.deepEqual(legs.items[0].sets.map(t=>[t.w,t.r]),[[75,6],[75,6]]);
+  assert.equal(legs.items[0].dup.hi,6);
+  assert.deepEqual(legs.items.slice(1).map(x=>x.ex),first.routines[3].items.map(x=>x.ex));
  }finally{await up(port);}
 });
 console.log(JSON.stringify({engine,results},null,2));await c.close();await down().catch(()=>{});fs.rmSync(dir,{recursive:true,force:true});if(results.some(r=>!r.ok))process.exitCode=1;process.exit();

@@ -1049,10 +1049,10 @@ const TEMPLATES=[
    A plan laid over the rotation: the routines themselves are never written to. Where it stands is read from the log, by the tag each
    program bench carries, so finishing, undoing, editing, deleting and restoring a session can never count one twice.
    Each week: target RPE from and to, then three days of [weight for a 125 kg max, reps, sets]; the last day is a max test. */
-const DUP={ex:'bench',name:'HELMS DUP BENCH PRESS',ja:'Helms式DUPベンチプレス',ref:125,goal:130,rest:300,days:[0,2,4],
+const DUP={ex:'bench',name:'HELMS DUP BENCH PRESS',ja:'Helms式DUPベンチプレス',ref:125,goal:130,rest:300,days:[0,3,4],
   wk:[[5,7,[85,8,2],[92.5,6,2],[97.5,4,2]],[6,8,[85,8,3],[92.5,6,3],[97.5,4,3]],[6,8,[87.5,8,3],[95,6,3],[102.5,4,3]],[7,9,[92.5,7,3],[97.5,5,3],[105,3,3]],
     [7,9,[95,7,3],[102.5,5,3],[107.5,3,3]],[8,10,[97.5,6,3],[105,4,3],[112.5,2,3]],[8,10,[100,6,3],[107.5,4,3],[112.5,2,3]],[6,8,[97.5,4,2],[102.5,3,2],null]],
-  warm:[[20,10],[60,5],[80,3],[100,2],[115,1]],tries:[122.5,125,127.5,130,132.5,135]};
+  warm:[[20,10],[60,5],[80,3],[100,2],[115,1]],firstTry:122.5};
 const DUP_N=DUP.wk.length*3;
 /* days are kept as local dates, 2027-01-03, so a clock change or another time zone never moves one */
 const dts=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).getTime();};
@@ -1204,7 +1204,7 @@ const open=t=>!t.done&&!t.skip;
 const setNo=(x,i)=>{if(x.max)return String(i+1);const wu=!!x.sets[i].wu;return (wu?'W':'')+x.sets.slice(0,i+1).filter(t=>!!t.wu===wu).length;};
 /* a max test is a few heavy singles, so the next normal session is built from the last normal one. A program bench has its own weights:
    it never stands in for the last normal one, and is itself compared with the same day of the week before (dup) */
-function lastPerf(ex,before=Infinity,noMax,dup){const ok=y=>y.ex===ex&&(dup?y.dup&&y.dup.id===dup.id&&y.dup.n%3===dup.n%3:!y.dup);
+function lastPerf(ex,before=Infinity,noMax,dup){const ok=y=>y.ex===ex&&(dup?y.dup&&y.dup.id===dup.id&&dupRole(y.dup)===dupRole(dup):!y.dup);
   for(let i=S.sessions.length-1;i>=0;i--){const s=S.sessions[i];if(s.start>=before||(noMax&&s.kind==='max'))continue;const x=s.items.find(ok);if(x&&work(x).length)return {s,it:x};}return null;}
 const prevPerf=(x,before)=>x.dup&&!x.max?lastPerf(x.ex,before,true,x.dup):lastPerf(x.ex,before,!x.max);
 function bestBefore(ex,before=Infinity){const b={e:0,w:0,r:0,n:0,wr:0,te:0,tw:0};for(const s of S.sessions){if(s.start>=before)continue;const x=s.items.find(y=>y.ex===ex);if(!x)continue;const ws=work(x);if(x.sets.length&&!ws.length)continue;b.n++;for(const t of ws){const e=e1(t.w,t.r);if(e>b.e){b.e=e;b.te=s.start;}if(t.w>b.w||(t.w===b.w&&t.r>b.wr)){if(t.w>b.w)b.tw=s.start;b.w=t.w;b.wr=t.r;}b.r=Math.max(b.r,t.r);}}return b;}
@@ -1380,22 +1380,111 @@ function buildSession(r){return {id:uid(),rid:r.id,name:r.name,ja:r.ja||'',color
 const dadd=(k,n)=>{const d=new Date(dts(k));d.setDate(d.getDate()+n);return dk(d.getTime());};
 const wdOf=k=>new Date(dts(k)).getDay();
 const dayOn=(list,k)=>{for(let i=0;i<7&&!list.includes(wdOf(k));i++)k=dadd(k,1);return k;};
-/* Weekdays forecast the calendar. Automatic bench sessions leave a day between lifts. */
+/* The former Sun/Tue/Thu preset had no way to schedule the light double.
+   Upgrade its forecast without changing any saved workout. Explicit calendars
+   saved by this version (including Sun/Tue/Thu) retain their own weekdays. */
+const dupDays=p=>p.cadence!==2&&String(p.days)==='0,2,4'?DUP.days:p.days;
+const dupDefault=p=>dupDays(p).length===3&&DUP.days.every(d=>dupDays(p).includes(d));
 const dayAfter=(list,k)=>dayOn(list,dadd(k,2));
-/* every weight keeps its share of the max it was written for */
+const dupRoleName={medium:'中重量',light:'軽量',heavy:'重量',regular:'通常',max:'MAX測定'};
+const dupRole=d=>d.role||(d.n===DUP_N-1?'max':['medium','regular','heavy'][d.n%3]);
+const dupIndex={medium:0,light:1,regular:1,heavy:2,max:2};
+/* Three work slots per block. The default order starts wherever the lifter
+   joins the rotation. Reserve the final slot for testing after a rest day. */
+function dupSlot(p,n){
+  const test=n===DUP_N-1,i=n%3;
+  if(!dupDefault(p)){
+    const days=dupDays(p),first=wdOf(p.start),order=[...days].sort((a,b)=>(a-first+7)%7-(b-first+7)%7);
+    const adjacent=order.length===3&&(order[i]-order[(i+2)%3]+7)%7===1;
+    return {role:test?'max':adjacent&&i===1?'light':['medium','regular','heavy'][i],dow:order[i]};
+  }
+  const first=wdOf(p.anchor||p.start),phase=first===0||first>=5?2:first===4?1:0;
+  if(n<3&&first===5)return {role:['medium','heavy','light'][i],dow:[5,0,3][i]};
+  if(n<3&&first===6)return {role:['heavy','medium','light'][i],dow:[6,1,3][i]};
+  // Every rotation ends with two taper workouts and exactly one test.
+  if(n>=DUP_N-3&&phase===1)return {role:['light','medium','max'][i],dow:[4,0,3][i]};
+  if(n>=DUP_N-3&&phase===2)return {role:['medium','light','max'][i],dow:[0,1,3][i]};
+  const slot=(i+phase)%3;
+  return {role:test?'max':['medium','light','heavy'][slot],dow:[3,4,0][slot]};
+}
+/* Keep the original progression as the reference. The requested goal is
+   a ceiling, not a substitute for the lifter's present estimate. */
 const dupW=(v,base)=>Math.max(S.settings.bar||20,rdTo(round2(v*base/DUP.ref),2.5));
 function dupStep(n,base=DUP.ref){
   const w=DUP.wk[Math.floor(n/3)],d=w[2+n%3],s={n,week:Math.floor(n/3)+1,day:n%3+1,lo:w[0],hi:w[1]};
-  return d?Object.assign(s,{w:dupW(d[0],base),r:d[1],sets:d[2]}):Object.assign(s,{max:1,w:dupTries(base)[0],r:1,sets:1});
+  return d?Object.assign(s,{w:dupW(d[0],base),r:d[1],sets:d[2]}):Object.assign(s,{max:1,w:dupW(DUP.firstTry,base),r:1,sets:1});
 }
-/* light maxes round several rungs onto one weight: each weight is lifted once */
-const rungs=(list,base)=>{let p=0;return list.map(v=>dupW(v,base)).filter(w=>w>p&&(p=w));};
-const dupTries=base=>rungs(DUP.tries,base);
-function dupItem(p,n){
-  const s=dupStep(n,p.base),dup={id:p.id,n,rest:p.rest},name=exInfo(DUP.ex).name,set=(w,r,o)=>Object.assign({w,r,done:false,pw:w},o);
+const dupPlate=w=>Math.max(S.settings.bar||20,rdTo(round2(w),2.5));
+function dupTarget(p,n){
+  const {role}=dupSlot(p,n),week=Math.floor(n/3);
+  const s=dupStep(week*3+dupIndex[role],p.base);
+  Object.assign(s,{n,day:n%3+1,role});
+  if(role==='max'){s.w=dupPlate(Math.min(s.w,p.goal));return s;}
+  if(role==='light'){
+    // Technique, including the taper. Never chase a higher goal on this day.
+    s.w=dupW([75,75,77.5,77.5,80,80,82.5,75][week],p.base);
+    s.lo=5;s.hi=6;
+  }else if(role==='medium'&&dupDefault(p)){
+    s.lo=Math.min(s.lo,7);s.hi=Math.min(s.hi,8);
+  }
+  s.baseW=s.w;
+  const factor=week<2||week===7||role==='light'?0:week<5?0.5:1;
+  const ref=dupGoal(p.base);
+  const change=Math.max(-.04,Math.min(.04,p.goal/ref-1))*factor;
+  s.w=dupPlate(s.w*(1+change));
+  return s;
+}
+/* Use what was prescribed when the set was started, including after edits,
+   a settings change or a reload. Older entries keep their original targets. */
+function dupRx(x){
+  const d=x.dup,s=dupStep(d.n);
+  return Object.assign(s,{role:dupRole(d),w:d.kg??s.w,r:d.reps??s.r,lo:d.lo??s.lo,hi:d.hi??s.hi});
+}
+function dupEffort(x){
+  const s=dupRx(x),sets=x.sets.filter(t=>!t.wu),worksets=sets.slice(0,s.sets);
+  const missed=worksets.length<s.sets||worksets.some(t=>t.r<s.r)||!!x.miss?.length;
+  const rated=worksets.length===s.sets&&worksets.every(t=>t.rpe>=5&&t.rpe<=10);
+  const peak=Math.max(0,...worksets.map(t=>t.rpe||0));
+  const lifted=worksets.length?Math.min(...worksets.map(t=>t.w)):0;
+  return {missed,rated,peak,lifted,hard:peak>s.hi||peak>=9.5,easy:rated&&peak<s.lo,lower:x.dup.kg!=null&&lifted<x.dup.kg};
+}
+/* Only the next, unsaved workout is adapted. The preview of later weeks
+   remains a ceiling. Recompute from the log so undo and deletion work too. */
+function dupLoad(p,n,history){
+  const s=dupTarget(p,n);
+  if(!history)return s;
+  const {entries,reduce}=history;
+  const latest=entries.at(-1);
+  const same=[...entries].reverse().find(o=>o.x.dup.n<=n&&dupRole(o.x.dup)===(s.max?'heavy':s.role));
+  const e=same&&dupEffort(same.x);
+  const last=latest&&dupEffort(latest.x);
+  const caution=reduce||last?.missed||last?.hard;
+  if(s.max){
+    if(caution||e?.missed||e?.hard)s.w=dupPlate(Math.min(s.w*.95,e?.lifted||s.w));
+    return s;
+  }
+  const growing=s.week>2&&s.week<8&&s.role!=='light';
+  if(s.w>s.baseW&&(!e?.rated||e.lower||e.hard||e.missed||caution))s.w=s.baseW;
+  if(e){
+    if(e.missed)s.w=Math.min(s.w,e.lifted-2.5);
+    else if(e.hard||e.lower)s.w=Math.min(s.w,e.lifted);
+    else if(e.easy&&growing&&!caution&&s.w===s.baseW&&p.goal>=dupGoal(p.base)){
+      s.w=dupPlate(s.w+2.5);
+    }
+  }
+  if(caution&&(!same||latest!==same||reduce))s.w=Math.min(s.w,s.baseW-2.5);
+  s.w=dupPlate(s.w);
+  return s;
+}
+function dupItem(p,n,rx){
+  const s=rx||dupTarget(p,n),dup={id:p.id,n,rest:p.rest,role:s.role,kg:s.w,reps:s.r,lo:s.lo,hi:s.hi};
+  const name=exInfo(DUP.ex).name,set=(w,r,o)=>Object.assign({w,r,done:false,pw:w},o);
   if(!s.max)return {ex:DUP.ex,name,reps:s.r,sug:null,sugOn:false,dup,sets:Array.from({length:s.sets},()=>set(s.w,s.r))};
-  const tries=dupTries(p.base),wu=[];let prev=0;DUP.warm.forEach(([v,r])=>{const w=dupW(v,p.base);if(w>prev&&w<tries[0]){wu.push(set(w,r,{wu:1}));prev=w;}});
-  return {ex:DUP.ex,name,reps:1,max:1,dup:Object.assign(dup,{est:p.base0,goal:p.goal,tries}),sets:[...wu,set(tries[0],1,{at:1})]};
+  // Start below the goal. A missed attempt still repeats at the same weight.
+  const start=s.w,tries=[start],wu=[];
+  for(let next=start+2.5;next<=p.goal&&tries.length<8;next+=2.5)tries.push(next);
+  let prev=0;DUP.warm.forEach(([v,r])=>{const w=dupW(v,p.base);if(w>prev&&w<start){wu.push(set(w,r,{wu:1}));prev=w;}});
+  return {ex:DUP.ex,name,reps:1,max:1,dup:Object.assign(dup,{est:p.base0,goal:p.goal,tries}),sets:[...wu,set(start,1,{at:1})]};
 }
 const dupLogged=x=>x.sets.some(t=>!t.wu)||(x.miss||[]).length>0;
 /* all of it was lifted; a max test is over after any attempt, made or missed */
@@ -1419,47 +1508,123 @@ function syncChestTurn(s,removed=false){
   if(next===S.nextId||!S.routines.some(r=>r.id===next))return false;
   S.nextId=next;return true;
 }
-/* the program as it stands today. A day that has passed is never used up: the same session waits until it is done */
-function dupNow(){
-  const p=S.dup;if(!p)return null;const log=new Map(),today=dk(Date.now());let last='',n=0;
-  for(const s of S.sessions)for(const x of s.items){const d=x.dup;if(!d||d.id!==p.id||!dupLogged(x))continue;const k=dk(s.start);if(k>last)last=k;if(d.ok)log.set(d.n,s);}
-  while(log.has(n))n++;
-  if(n>=DUP_N)return {p,log,last,n:DUP_N,today,over:true,live:false,now:false};
-  // A chosen date is binding. Otherwise the first workout after a rest day can
-  // take the next unfilled slot even if it falls outside the forecast weekdays.
-  const moved=p.move&&p.move.n===n&&p.move.d>last;
-  const planned=moved?p.move.d:last?dayAfter(p.days,last):p.start;
-  const due=!moved&&last&&dadd(last,2)<=today&&planned>today?today:planned,now=!p.paused&&due<=today;
-  return {p,log,last,n,today,due,st:dupStep(n,p.base),now,live:!p.paused&&(now||!!last||p.start<=today)};
-}
-/* the days still ahead, from the next one on */
-function dupAhead(q){
-  const o=[];if(!q||q.over||q.p.paused)return o;
-  let k=q.due<q.today?q.today:q.due;
-  for(let n=q.n;n<DUP_N;n++){
-    if(q.log.has(n))continue;
-    o.push(k);k=dayAfter(q.p.days,k);
+/* The sequence is derived from the first unfinished slot. Date hints do
+   not consume sessions. Count distinct local training dates rather than
+   elapsed 24-hour periods, including across daylight saving changes. */
+function dupHistory(p,today){
+  const log=new Map(),entries=[],dates=new Set(),recent=dts(dadd(today,-2));
+  let recover='',reduce=false;
+  for(const s of S.sessions){
+    const c=s.cond;
+    if(c&&s.start>=recent&&dk(s.start)<=today){
+      const k=dk(s.start);
+      const pain=Array.isArray(c.pain)&&c.pain.length>0;
+      if(pain||c.fatigue>=4||c.feel===1)reduce=true;
+      if(pain||c.fatigue===5)recover=dadd(k,2)>recover?dadd(k,2):recover;
+    }
+    for(const x of s.items){
+      const d=x.dup;if(!d||d.id!==p.id||!dupLogged(x))continue;
+      const k=dk(s.start);
+      entries.push({s,x,k});dates.add(k);
+      if(d.ok)log.set(d.n,s);
+    }
   }
-  return o;
+  entries.sort((a,b)=>a.s.start-b.s.start);
+  const days=[...dates].sort(),last=days.at(-1)||'',prev=entries.at(-1)?.x;
+  const ready=prev?.dup.ok&&!dupEffort(prev).missed;
+  return {log,last,entries,days,reduce,recover,previous:ready?dupRole(prev.dup):''};
+}
+function dupEarliest(p,n,days,previous){
+  const last=days.at(-1);
+  if(!last)return p.start;
+  const light=previous==='medium'&&dupSlot(p,n).role==='light';
+  let min=dadd(last,light?1:2);
+  if(days.length>=3){
+    const third=days.at(-3);
+    let room=dadd(third,7);
+    if(dupDefault(p)){
+      const slot=dupSlot(p,n);
+      // A Sunday heavy day done on Monday needn't shift every later week.
+      // Allow the following Sunday only after a light workout, with space
+      // in the new seven-day program week anchored to the first visit.
+      if(previous==='light'&&slot.dow===0&&['heavy','max'].includes(slot.role)&&wdOf(third)===1)room=dadd(third,6);
+      // The closing Sun/Mon taper and Wed test form their own final week.
+      if(n>=DUP_N-2&&dupSlot(p,DUP_N-2).dow===1){
+        const finalWeek=dadd(days[0],49),spacing=dadd(third,5);
+        room=finalWeek>spacing?finalWeek:spacing;
+      }
+      // A delayed session can land in the closing week. In that case
+      // the fourth visit waits for the next program week, even for taper.
+      const boundary=dadd(third,7-(wdOf(third)-wdOf(days[0])+7)%7);
+      if(boundary>room)room=boundary;
+    }
+    if(room>min)min=room;
+  }
+  return min;
+}
+function dupDate(p,n,days,previous,min=dupEarliest(p,n,days,previous)){
+  if(!days.length)return min;
+  const slot=dupSlot(p,n);
+  if(!dupDefault(p))return dayOn(dupDays(p),min);
+  const target=dayOn([slot.dow],min);
+  // A missed slot need not wait a full week for the same weekday.
+  return target>dadd(min,3)?dayOn(dupDays(p),min):target;
+}
+function dupNow(){
+  let p=S.dup;if(!p)return null;
+  const today=dk(Date.now()),history=dupHistory(p,today),{log,last,days,previous,recover}=history;
+  let n=0;while(log.has(n))n++;
+  // If the first visit was moved, preserve the actual starting phase on reload.
+  const first=history.entries.find(o=>o.x.dup.n===0);
+  const start=p.move?.n===0?p.move.d:p.start;
+  const anchor=first?.k||(start>today?start:today);
+  if(dupDefault(p))p={...p,anchor};
+  const q={p,log,last,n,today,history};
+  if(n>=DUP_N)return {...q,n:DUP_N,over:true,live:false,now:false};
+  const moved=p.move&&p.move.n===n&&p.move.d>last;
+  const min=dupEarliest(p,n,days,previous);
+  const planned=moved?p.move.d:dupDate(p,n,days,previous,min);
+  let due=!moved&&last&&min<=today&&planned>today?today:planned;
+  if(recover>due)due=recover;
+  const now=!p.paused&&due<=today;
+  const st=dupLoad(p,n,history);
+  return {...q,due,st,now,hold:recover>today,live:!p.paused&&(now||!!last||p.start<=today)};
+}
+/* Use the same projection for the setup sheet, the calendar and the
+   remaining MAX date, including partial days and edited holes in the log. */
+function dupAhead(q){
+  if(!q||q.over||q.p.paused)return [];
+  const {p,log,history}=q,days=history.days.slice(),out=[];
+  let previous=history.previous;
+  for(let n=q.n;n<DUP_N;n++){
+    if(log.has(n))continue;
+    const k=n===q.n?(q.due<q.today?q.today:q.due):dupDate(p,n,days,previous);
+    out.push(k);days.push(k);previous=dupSlot(p,n).role;
+  }
+  return out;
+}
+function dupEnd(f){
+  const p={...f,cadence:2};
+  return dupAhead({p,log:new Map(),history:{days:[]},n:0,due:f.start,today:f.start}).at(-1);
 }
 /* Keep all routine slots. Only the chest workout is fully replaced. Other
    routines keep their own lifts and can carry the next program slot. */
 function todayOf(r){
   const q=dupNow(),own=r?r.items:[],t={q,mode:'',modes:[],dup:null,items:own};
   if(q&&q.live&&r&&chestDay(r)){
-    t.mode='chest';t.items=[];t.dup=dupItem(q.p,q.n);t.dup.dup.chest=1;
+    t.mode='chest';t.items=[];t.dup=dupItem(q.p,q.n,q.st);t.dup.dup.chest=1;
   }else if(q&&q.live){
     const pk=q.p.pick,m=pk&&pk.k===q.today?pk.m:'',has=own.some(x=>x.ex===DUP.ex),rest=own.filter(x=>x.ex!==DUP.ex);
     if(q.now){
       t.modes=!own.length?[]:q.st.max?['solo','off']:rest.length?['both','solo','off']:['both','off'];t.mode=!own.length?'solo':t.modes.includes(m)?m:t.modes[0];
-      if(t.mode!=='off'){t.dup=dupItem(q.p,q.n);t.items=t.mode==='solo'?[]:rest;if(has&&t.mode==='both')t.dup.dup.rep=1;}
+      if(t.mode!=='off'){t.dup=dupItem(q.p,q.n,q.st);t.items=t.mode==='solo'?[]:rest;if(has&&t.mode==='both')t.dup.dup.rep=1;}
     }else if(has){t.modes=['skip','with'];t.mode=m==='with'?m:'skip';if(t.mode==='skip')t.items=rest;}
   }
   t.all=t.dup?[t.dup,...t.items]:t.items;return t;
 }
 /* bench on its own: like a custom day, it leaves the rotation where it is */
 const dupDay=max=>max?{id:'max',kind:'max',name:'MAX TEST',ja:'MAX測定（ベンチプレス）',color:'orange'}:{id:'dup',kind:'dup',name:'BENCH PRESS',ja:'ベンチプレス',color:'red'};
-function dupSession(q){const d=dupDay(q.st.max);return {id:uid(),rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color,start:Date.now(),cur:0,rest:null,items:[dupItem(q.p,q.n)]};}
+function dupSession(q){const d=dupDay(q.st.max);return {id:uid(),rid:d.id,kind:d.kind,name:d.name,ja:d.ja,color:d.color,start:Date.now(),cur:0,rest:null,items:[dupItem(q.p,q.n,q.st)]};}
 function buildToday(r){
   const t=todayOf(r);if(!t.all.length)return null;if(t.mode==='solo')return dupSession(t.q);
   const a=buildSession(Object.assign({},r,{items:t.items}));if(t.dup)a.items.unshift(t.dup);
@@ -1467,12 +1632,12 @@ function buildToday(r){
   return a;
 }
 /* how many half steps a set's RPE was above (+) or below (−) the target */
-const dupOff=(x,t)=>{const {lo,hi}=dupStep(x.dup.n);return t.rpe?Math.round((t.rpe>hi?t.rpe-hi:t.rpe<lo?t.rpe-lo:0)*2):0;};
+const dupOff=(x,t)=>{const {lo,hi}=dupRx(x);return t.rpe?Math.round((t.rpe>hi?t.rpe-hi:t.rpe<lo?t.rpe-lo:0)*2):0;};
 /* what the last set says about the next one: each half step of RPE outside the target is worth 2 %, rounded to 2.5 kg first, so a light
    bar is never pushed further than it should be. Only ever offered, and only for the next working set */
 function dupAdvice(x,i){
   const t=x.sets[i];if(!x.dup||x.max||!t||t.wu||!open(t))return null;const pd=x.sets.slice(0,i).filter(q=>q.done&&!q.wu).pop();if(!pd||!pd.rpe||!(pd.w>0))return null;
-  const {lo,hi}=dupStep(x.dup.n),k=dupOff(x,pd),to=Math.max(S.settings.bar||20,rdTo(round2(pd.w-k*rdTo(round2(pd.w*.02),2.5)),2.5));
+  const {lo,hi}=dupRx(x),k=dupOff(x,pd),to=Math.max(S.settings.bar||20,rdTo(round2(pd.w-k*rdTo(round2(pd.w*.02),2.5)),2.5));
   return !k||to===pd.w||to===t.pw?null:{to,d:round2(to-pd.w),rpe:pd.rpe,lo,hi,from:pd.w};
 }
 /* the next attempt of a max test: the same weight after a miss, else the next rung, else one step up */
@@ -1695,7 +1860,7 @@ function dash(){
   <div class="rank" style="--pc:${rk.color};--c:${rk.color};--p:${Math.round(rk.p*100)}%"${j(`ランク${rk.i+1}「${rk.name}」　総量 ${f1(rk.t)}トン${rk.next?`　次の「${rk.next[1]}」は${rk.next[0]}トンから`:'　最高ランク'}`)}><i class="rk"></i><span class="rank-main"><span class="lbl">Rank ${rk.i+1}</span><b>${rk.name}</b></span><span class="lbl"><b>${f1(rk.t)}</b>${rk.next?` / ${rk.next[0]}`:''} T</span><span class="meter"><i></i></span></div>`;
 }
 /* ── the bench program on screen ── */
-const dupName=s=>`Week ${s.week} · Day ${s.day}`,dupJa=s=>`${s.week}週目 ${s.day}日目`;
+const dupName=s=>`Week ${s.week} · Day ${s.day}`,dupJa=s=>`${s.week}週目 ${s.day}日目${s.role?'　'+dupRoleName[s.role]:''}`;
 const dupWhen=q=>q.due===q.today?'Today':q.due<q.today?`Due ${fmtDate(dts(q.due))}`:dateLong(dts(q.due));
 const dupWhenJa=q=>q.due===q.today?'予定は今日':q.due<q.today?`予定日 ${jaDate(dts(q.due))} を過ぎています（やるまで先へは進みません）`:`次は ${jaDate(dts(q.due))}`;
 /* the heaviest attempt that went up in a max test, or 0 */
@@ -1714,12 +1879,23 @@ function dupLi(q,x){
 const DUP_MODE={both:['Both','プログラムのベンチを先頭に入れて、今日のメニューも行う（メニューのベンチプレスとは入れ替え）'],solo:['Bench','プログラムのベンチだけを行う（ローテーションは進みません）'],off:['Routine','今日はいつものメニューだけにする（プログラムのベンチは次に持ち越し）'],skip:['No bench','メニューのベンチプレスを今日は外す（プログラムと重ねない）'],with:['With bench','メニューのベンチプレスも今日は行う']};
 const dupSeg=t=>t.modes.length?`<div class="seg txt alt-seg dup-seg" role="group" aria-label="Today">${t.modes.map(m=>{const [l,ja]=m==='solo'&&t.q.st.max?['Max test','MAX測定だけを行う（ローテーションは進みません）']:DUP_MODE[m];return `<button data-a="dup-mode" data-m="${m}" aria-pressed="${t.mode===m}"${j(ja)}>${l}</button>`;}).join('')}</div>`:'';
 /* eight weeks by three days: done, next and still to come */
-function dupTable(base,q){
-  const cell=n=>{const s=dupStep(n,base),d=q&&q.log.get(n),x=dupPart(d,n),cur=q&&!q.over&&n===q.n,best=x&&s.max?dupBest(x):0;
+function dupTable(p,q){
+  const plan=Array.from({length:DUP_N},(_,n)=>{
+    const saved=dupPart(q&&q.log.get(n),n);
+    if(saved&&saved.dup.kg!=null)return dupRx(saved);
+    if(saved)return dupStep(n,saved.dup.est||q.p.base0||q.p.base);
+    if(q&&n===q.n&&!q.over)return p===q.p?q.st:dupLoad(p,n,q.history);
+    return dupTarget(p,n);
+  });
+  const range=i=>{
+    const lifts=plan.slice(i*3,i*3+3).filter(s=>!s.max);
+    return Math.min(...lifts.map(s=>s.lo))+'–'+Math.max(...lifts.map(s=>s.hi));
+  };
+  const cell=n=>{const s=plan[n],d=q&&q.log.get(n),x=dupPart(d,n),cur=q&&!q.over&&n===q.n,best=x&&s.max?dupBest(x):0;
     const top=!s.max?fw(s.w):d?best?fw(best):'—':'MAX',sub=!s.max?`${s.sets}×${s.r}`:d?'MAX':'1RM',ja=`${dupJa(s)}　${s.max?`MAX測定（${fw(s.w)}kg から）`:`${fw(s.w)}kg × ${s.r}回 × ${s.sets}セット　目標RPE ${s.lo}〜${s.hi}`}${d?`　完了（${jaDate(d.start)}）：${jaSets(x.sets.filter(t=>!t.wu))||'成功なし'}`:cur?'　次回':''}`;
     const inner=`<i class="pt${d?'':' ghost'}"></i><span class="v num"><b>${top}</b><small>${sub}</small></span>`;
     return d?`<button class="ce done" data-a="sess" data-id="${esc(d.id)}" data-n="${n}"${j(ja)}>${inner}</button>`:`<div class="ce${cur?' cur':''}" data-n="${n}"${j(ja)}>${inner}</div>`;};
-  return `<div class="pgm"><span class="lbl"${j('週')}>Wk</span>${[1,2,3].map(d=>`<span class="lbl"${j(`その週の${d}日目`)}>Day ${d}</span>`).join('')}<span class="lbl"${j('目標RPE（きつさ）')}>RPE</span>${DUP.wk.map((w,i)=>`<b class="wk num">${i+1}</b>${[0,1,2].map(d=>cell(i*3+d)).join('')}<span class="rp num">${w[0]}–${w[1]}</span>`).join('')}</div>`;
+  return `<div class="pgm"><span class="lbl"${j('週')}>Wk</span>${[1,2,3].map(d=>`<span class="lbl"${j(`その週の${d}日目`)}>Day ${d}</span>`).join('')}<span class="lbl"${j('週の目標RPEの範囲。各日の目標はその日のマスを長押し')}>RPE</span>${DUP.wk.map((w,i)=>`<b class="wk num">${i+1}</b>${[0,1,2].map(d=>cell(i*3+d)).join('')}<span class="rp num">${range(i)}</span>`).join('')}</div>`;
 }
 /* the end of the program: where it began, what was really lifted, and what it was for, each kept apart */
 function dupResult(x){
@@ -1731,7 +1907,7 @@ function dupResult(x){
 /* the program's part of a finished session. One cut short is not counted unless the lifter says so */
 function dupSess(s){
   const x=dupPart(s);if(!x||!dupLogged(x))return '';
-  const q=dupNow(),mine=q&&q.p.id===x.dup.id,st=dupStep(x.dup.n),ws=x.sets.filter(t=>!t.wu).length,part=st.max?!ws:ws<st.sets;
+  const q=dupNow(),mine=q&&q.p.id===x.dup.id,st=dupRx(x),ws=x.sets.filter(t=>!t.wu).length,part=st.max?!ws:ws<st.sets;
   const pick=part&&mine?`<div class="seg txt dup-pick" role="group">${[[0,'Repeat this day','この日をもう一度やる（先へ進まない）'],[1,'Count as done','これで完了にして次へ進む']].map(([v,l,ja])=>`<button data-a="dup-count" data-id="${esc(s.id)}" data-v="${v}" aria-pressed="${!!x.dup.ok===!!v}"${j(ja)}>${l}</button>`).join('')}</div>`:'';
   if(st.max)return dupResult(x)+pick;
   return `<div class="kv"${j(`${DUP.ja}　${dupJa(st)}　${part?`${st.sets}セット中 ${ws}セット`:'完了'}${mine&&!q.over&&!q.p.paused?`　${dupWhenJa(q)}`:''}`)}><span class="nm">${dupName(st)}<span class="lbl">${part?`${ws} of ${st.sets} sets`:'Helms DUP'}</span></span>${mine?`<span class="v"><b>${q.log.size}<span class="x">/</span>${DUP_N}</b><span class="lbl">${q.over?'Complete':q.p.paused?'Paused':`Next ${dupWhen(q)}`}</span></span>`:''}</div>${pick}`;
@@ -1908,7 +2084,7 @@ const RPE_WIDE=Array.from({length:11},(_,i)=>5+i/2),rpeSet=x=>x.dup&&!x.max?RPE_
 function rpeRow(x,i){
   const t=x.sets[i];if(!S.settings.rpe||!t||t.wu)return '';const n=setName(x,i);
   if(x.dup&&!x.max){
-    const {lo,hi}=dupStep(x.dup.n),k=`${S.active.id}:${S.active.cur}:${i}`,at=v=>(v-5)*2,sel=t.rpe||0,from=U.trk&&U.trk.k===k?U.trk.i:sel&&(sel<lo||sel>hi)?Math.max(0,Math.min(6,at(sel)-2)):at(lo);
+    const {lo,hi}=dupRx(x),k=`${S.active.id}:${S.active.cur}:${i}`,at=v=>(v-5)*2,sel=t.rpe||0,from=U.trk&&U.trk.k===k?U.trk.i:sel&&(sel<lo||sel>hi)?Math.max(0,Math.min(6,at(sel)-2)):at(lo);
     return `<div class="rpe wide" role="group" aria-label="${n} RPE"><span class="lbl"${j(`${setJa(x,i)}のRPE＝きつさの自己評価（任意）。色の線が今日の目標 ${lo}〜${hi}。横にすべらせると5〜10まで選べます`)}>RPE</span><div class="trk" data-k="${k}" data-i="${from}"><div class="in" style="--a:${at(lo)};--n:${at(hi)-at(lo)}">${RPE_WIDE.map(v=>`<button class="${v<lo||v>hi?'o':''}${U.rpe&&t.rpe===v?' new':''}" data-a="rpe" data-v="${v}" aria-pressed="${t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}><b>${v}</b></button>`).join('')}</div></div></div>`;
   }
   return `<div class="rpe" role="group" aria-label="${n} RPE"><span class="lbl"${j(`${setJa(x,i)}のRPE＝きつさの自己評価（任意）。10が限界、8は「あと2回できた」`)}>RPE</span>${RPE_LEVELS.map(v=>`<button${U.rpe&&t.rpe===v?' class="new"':''} data-a="rpe" data-v="${v}" aria-pressed="${t.rpe===v}"${j(`RPE ${v}：${RPEJA[v]}`)}><b>${v}</b></button>`).join('')}</div>`;
@@ -1953,7 +2129,7 @@ function renderWorkout(){
       :t.wu?`<span class="lbl"${j(`ウォームアップ ${nWu}セット中の${setLab(x,ai).replace('W','')}セット目`)}>Warm-up <b>${setLab(x,ai).replace('W','')}</b> / ${nWu}</span>`
       :`<span class="lbl"${j(`${nWork}セット中の${setLab(x,ai)}セット目`)}>Set <b>${setLab(x,ai)}</b> / ${nWork}</span>`;
     const hr=mx?(bw?`<span class="lbl"${j(`これまでの最高回数：${Math.max(b0.r,tested)}回`)}>Best <b>${Math.max(b0.r,tested)||'—'}</b> reps</span>`:`<span class="lbl"${j(`推定1RM ${f1(b0.e)}kg　実測MAX ${tested?fw(tested)+'kg':'記録なし'}`)}>Est. 1RM <b>${b0.e?f1(b0.e):'—'}</b>&nbsp;&nbsp;&nbsp;Max <b>${tested?fw(tested):'—'}</b></span>`)
-      :x.dup?(q=>`<span class="lbl"${j(`${DUP.ja}　${dupJa(q)}　目標RPE ${q.lo}〜${q.hi}`)}>${dupName(q)}&nbsp;&nbsp;&nbsp;RPE <b>${q.lo}–${q.hi}</b></span>`)(dupStep(x.dup.n))
+      :x.dup?(q=>`<span class="lbl"${j(`${DUP.ja}　${dupJa(q)}　目標RPE ${q.lo}〜${q.hi}`)}>${dupName(q)}&nbsp;&nbsp;&nbsp;RPE <b>${q.lo}–${q.hi}</b></span>`)(dupRx(x))
       :`<span class="lbl w-prev"${j(last?`前回 ${jaDate(last.s.start)}：${jaSets(last.it.sets)}`:'はじめての種目')}>${last?`Last <b>${fmtDate(last.s.start)}</b>`:'First time'}</span>`;
     const sug=!fresh||edit?'':x.sug?`<button class="hint${x.sugOn?' on':''}" data-a="sug"${j(x.sugOn?`+${x.sug}kg を今日のセットに反映しました（タップで元にもどす）`:`前回は全セットで目標回数を達成${x.sugRpe?`（${rpeJa(x.sugRpe)}）`:''}。+${x.sug}kg を提案します（タップで今日のセットに反映）`)}>${ic('arrow',16,2.2)}<span class="num">+${x.sug} KG</span><span class="lbl">${x.sugOn?'Applied':'Suggested'}${x.sugRpe&&!x.sugOn?` · RPE ${x.sugRpe}`:''}</span><span class="hb">${x.sugOn?'Undo':'Apply'}</span></button>`
       :x.sugRpe?`<p class="hold lbl"${j(`前回は全セットで目標回数を達成しましたが、余力がほとんどありませんでした（${rpeJa(x.sugRpe)}）。今日は同じ重さをすすめます`)}><b>Hold</b> · Last RPE ${x.sugRpe}</p>`:'';
@@ -2230,34 +2406,34 @@ lib:d=>{const multi=LIBMULTI.includes(d.kind),hd=LIBHEAD[d.kind]||LIBHEAD.routin
 dup:d=>{
   const q=dupNow(),f=d.f,arrow=(a,k,off,l)=>`<button class="s" data-a="${a}" data-d="${k}" aria-label="${l}"${off?' disabled':''}>${k<0?'‹':'›'}</button>`;
   if(f){
-    const ok=f.days.length===3,today=dk(Date.now());let end=f.start;if(ok)for(let n=1;n<DUP_N;n++)end=dayAfter(f.days,end);
+    const ok=f.days.length===3,today=dk(Date.now());const end=ok&&!f.lock?dupEnd(f):null;
     const num=(k,l,ja)=>`<div class="frow pf"><span class="lbl" style="flex:1"${j(ja)}>${l}</span><span class="tgt"><button data-a="dup-num" data-f="${k}" aria-label="${l}"${j(`${ja}（タップで変更）`)}>${fw(f[k])}</button><span class="lbl">KG</span></span></div>`;
     return head(DUP.name,DUP.ja,f.neu?'':`<button class="btn ink sm" data-a="dup-save"${ok?'':' disabled'}${j('変更を保存する')}>Save</button>`)+`<div class="sheet-body">
     <p class="sheet-text" style="margin-top:0"${j(f.neu?'週3回・8週間のベンチプレスを、いまのローテーションに重ねて行います。最終日はMAX測定です。メニューの内容は書き換えません。':'これからの日に使います。進行中のトレーニングと、これまでの記録は変わりません。')}>${f.neu?'Bench three days a week for eight weeks, on top of your rotation. It ends with a max test.':'Used from the next day on. Your log stays as it is.'}</p>
-    <div class="set-group"><h3 class="lbl"${j('ベンチプレスを行う曜日（3日えらぶ）')}><span>Bench days</span><span><b>${f.days.length}</b> / 3</span></h3><div class="seg txt">${[1,2,3,4,5,6,0].map(v=>`<button data-a="dup-day" data-v="${v}" aria-pressed="${f.days.includes(v)}"${j(WDJ[v]+'曜日')}>${WD[v]}</button>`).join('')}</div></div>
+    <div class="set-group"><h3 class="lbl"${j('ベンチの予定の目安（3日）。標準は水曜に中重量、木曜に軽量、日曜に重量またはMAX測定')}><span>Bench days</span><span><b>${f.days.length}</b> / 3</span></h3><div class="seg txt">${[1,2,3,4,5,6,0].map(v=>`<button data-a="dup-day" data-v="${v}" aria-pressed="${f.days.includes(v)}"${j(WDJ[v]+'曜日')}>${WD[v]}</button>`).join('')}</div></div>
     ${f.lock?'':`<div class="frow pf"><span class="lbl" style="flex:1"${j('開始日（1週目1日目）。矢印で、えらんだ曜日のうち前後の日へ')}>Start</span><span class="tgt">${arrow('dup-date',-1,!f.days.length||dupPrev(f.days,f.start)<today,'Earlier')}<span class="lbl dt" data-date="${f.start}"${j(jaDate(dts(f.start)))}><b>${dateLong(dts(f.start))}</b></span>${arrow('dup-date',1,!f.days.length,'Later')}</span></div>
     ${ok?`<div class="frow pf" style="min-height:44px"><span class="lbl" style="flex:1"${j('予定どおり進んだときのMAX測定の日')}>Max test</span><span class="tgt" style="padding-right:46px"><span class="lbl dt" data-end="${end}"${j(`${new Date(dts(end)).getFullYear()}年${jaDate(dts(end))}`)}>${dateLong(dts(end))}</span></span></div>`:''}`}
-    ${num('base','Est. 1RM','いまの推定MAX（1回だけ挙げられる重さ）。全部の重量がこの値から決まります')}${num('goal','Goal','8週間後の目標')}
+    ${num('base','Est. 1RM','現在の推定MAX。各回の基準重量に使います')}${num('goal','Goal','8週間後の目標。中盤以降は達成した回数とRPEを見て次回の開始重量に反映します')}
     <div class="set-group" style="margin-top:8px"><h3 class="lbl"${j('プログラムのベンチだけに使う、休憩の合図の時間')}>Rest signal</h3><div class="seg">${[120,180,240,300,360].map(v=>`<button data-a="dup-rest" data-v="${v}" aria-pressed="${f.rest===v}"${j(`${fmtClock(v)}で合図`)}>${fmtClock(v)}</button>`).join('')}</div></div>
     ${f.rpe?tog('rpe','RPE input','RPEの入力欄。オフのままだと、次のセットの重さの提案が出ません'):''}
     ${f.neu?`<button class="btn ink block" data-a="dup-save"${ok?'':' disabled'}${j('この内容でプログラムを始める（いまのメニューはそのまま残ります）')}>Start program</button>`:''}
-    <div class="gap"></div>${dupTable(f.base,null)}</div>`;
+    <div class="gap"></div>${dupTable({...f,cadence:2,anchor:!f.neu&&q.p.start===f.start?q.p.anchor:null},f.neu?null:q)}</div>`;
   }
   if(!q)return '';
   const p=q.p,c=q.log.size,busy=dupBusy(),held=busy?' disabled':'';let top='';
   if(q.over){const x=dupPart(q.log.get(DUP_N-1),DUP_N-1);top=`${x?dupResult(x):''}<div class="gap2"></div><button class="btn ink block" data-a="dup-new"${j('実測MAXを基準にして、次の8週間を組む')}>New cycle</button><div class="gap2"></div>`;}
   else{
-    const s=q.st,x=dupItem(p,q.n),late=q.due<q.today,near=d.near;
+    const s=q.st,x=dupItem(p,q.n,q.st),late=q.due<q.today,near=d.near;
     top=`<div class="pgm-next"><div class="sec bare" style="margin-top:0"><span class="lbl"${j(`次：${dupJa(s)}`)}><b>${dupName(s)}</b></span><span class="lbl"${j(`${DUP_N}回中 ${c}回完了`)}><b>${c}</b> / ${DUP_N}</span></div>
     ${s.max?`<div class="setline"${j(`ウォームアップ：${jaSets(x.sets.filter(t=>t.wu)).replace(/ウォームアップ /g,'')}　試技：${x.dup.tries.map(fw).join('→')}kg を1回ずつ（途中で終えてもOK）`)}>${x.sets.filter(t=>t.wu).map(t=>`<span class="num wu">${setTxt(t)}</span>`).join('')}${x.dup.tries.map(w=>`<span class="num${w===p.goal?' is-pr':''}">${fw(w)}×1</span>`).join('')}</div>`
       :`<div class="tri" style="grid-template-columns:1.3fr 1fr 1fr"><div${j(`重量：${fw(s.w)}kg`)}><b>${fw(s.w)}<span class="lbl">KG</span></b><span class="lbl">Weight</span></div><div${j(`${s.sets}セット × ${s.r}回`)}><b>${s.sets}×${s.r}</b><span class="lbl">Sets</span></div><div${j(`目標RPE ${s.lo}〜${s.hi}`)}><b>${s.lo}–${s.hi}</b><span class="lbl">RPE</span></div></div>`}
     ${busy?`<button class="btn ink block" data-a="dup-back"${j('進行中のトレーニングにもどる（終えるまで、プログラムの変更・一時停止・終了はできません）')}>Back to workout</button>`
       :p.paused?`<button class="btn ink block" data-a="dup-pause"${j('プログラムを再開する')}>Resume program</button>`
-      :`<div class="frow pf"><span class="lbl" style="flex:1"${j(`予定日。矢印で前後の日へ移せます${late?'（過ぎていても、やるまで先へは進みません）':''}`)}>${late?'Due':'Date'}</span><span class="tgt">${arrow('dup-move',-1,q.due<=q.today,'Earlier')}<span class="lbl dt" data-date="${q.due}"${j(jaDate(dts(q.due)))}><b${late?' class="hot"':''}>${dateLong(dts(q.due))}</b></span>${arrow('dup-move',1,false,'Later')}</span></div>
-      <button class="btn ink block" data-a="dup-start"${j(near?'前回のベンチから間が空いていません。それでも始めるときはもう一度押す':`${s.max?'MAX測定':'ベンチだけ'}をいますぐ始める（ローテーションは進みません）`)}>${near?`Benched ${near} · tap again`:s.max?'Start max test':'Start bench only'}</button>`}</div>`;
+      :`<div class="frow pf"><span class="lbl" style="flex:1"${j(`予定日。矢印で前後の日へ移せます${late?'（過ぎていても、やるまで先へは進みません）':''}`)}>${late?'Due':'Date'}</span><span class="tgt">${arrow('dup-move',-1,q.due<=q.today||q.due<=q.history.recover,'Earlier')}<span class="lbl dt" data-date="${q.due}"${j(jaDate(dts(q.due)))}><b${late?' class="hot"':''}>${dateLong(dts(q.due))}</b></span>${arrow('dup-move',1,false,'Later')}</span></div>
+      <button class="btn ink block" data-a="dup-start"${q.hold?' disabled':''}${j(q.hold?'痛みか強い疲労の記録があるため、ベンチは表示された日まで休みます':near?'前回のベンチから間が空いていません。それでも始めるときはもう一度押す':`${s.max?'MAX測定':'ベンチだけ'}をいますぐ始める（ローテーションは進みません）`)}>${q.hold?'Rest today':near?`Benched ${near} · tap again`:s.max?'Start max test':'Start bench only'}</button>`}</div>`;
   }
   return head(DUP.name,`${DUP.ja}（${q.over?'終了':p.paused?'一時停止中':'進行中'}）`)+`<div class="sheet-body" style="--day:var(--red)">${top}
-  ${dupTable(p.base,q)}<div class="gap2"></div><div class="stack">${q.over?'':`<div class="${p.paused?'stack':'split'}"><button class="btn line" data-a="dup-edit"${held}${j('曜日・推定MAX・目標・休憩を変える')}>Edit plan</button>${p.paused?'':`<button class="btn line" data-a="dup-pause"${held}${j('一時停止する（再開するまで、いつものメニューに戻ります）')}>Pause</button>`}</div>`}<button class="btn line block${d.arm?' arm':''}" data-a="dup-end"${held}${j(d.arm?'もう一度押すと、プログラムを終えて進み具合を消します（トレーニングの記録は残ります）':'プログラムを終える（トレーニングの記録は残ります）')}>${d.arm?'Tap again to end':q.over?'Close program':'End program'}</button></div></div>`;},
+  ${dupTable(p,q)}<div class="gap2"></div><div class="stack">${q.over?'':`<div class="${p.paused?'stack':'split'}"><button class="btn line" data-a="dup-edit"${held}${j('曜日・推定MAX・目標・休憩を変える')}>Edit plan</button>${p.paused?'':`<button class="btn line" data-a="dup-pause"${held}${j('一時停止する（再開するまで、いつものメニューに戻ります）')}>Pause</button>`}</div>`}<button class="btn line block${d.arm?' arm':''}" data-a="dup-end"${held}${j(d.arm?'もう一度押すと、プログラムを終えて進み具合を消します（トレーニングの記録は残ります）':'プログラムを終える（トレーニングの記録は残ります）')}>${d.arm?'Tap again to end':q.over?'Close program':'End program'}</button></div></div>`;},
 other:d=>head('Other session','ほかのトレーニング（ローテーションは進みません）')+`<div class="sheet-body">
   <button class="trow" data-a="custom"${j('カスタムデイ：好きな種目をえらんで記録する（ローテーションは進みません）')}><i class="pt" style="--c:var(--violet)"></i><span class="row-main"><b>Custom day</b><span class="lbl">Pick any exercises · rotation stays</span></span>${ic('right',18)}</button>
   <button class="trow" data-a="lib" data-kind="max"${j('MAXチャレンジ：ウォームアップから1回の最大重量に挑戦する')}><i class="pt" style="--c:var(--orange)"></i><span class="row-main"><b>Max challenge</b><span class="lbl">Warm-up ladder to a one-rep max</span></span>${ic('right',18)}</button></div>`,
@@ -2331,7 +2507,7 @@ const dupPrev=(list,k)=>{const today=dk(Date.now());let i=0;do k=dadd(k,-1);whil
 const dupGoal=base=>Math.min(500,rdTo(round2(base*DUP.goal/DUP.ref),2.5));
 const dupHeld=()=>{const b=dupBusy();if(b)say('Finish the current workout first');return b;};
 /* the sheet edits a draft; the program changes only when it is saved */
-const dupDraft=p=>p?{days:[...p.days],start:p.start,base:p.base,goal:p.goal,rest:p.rest,lock:!!dupNow().last,own:true,set:true,rpe:!S.settings.rpe}:{neu:true,days:[...DUP.days],start:dk(Date.now()),base:DUP.ref,goal:DUP.goal,rest:DUP.rest,rpe:!S.settings.rpe};
+const dupDraft=p=>p?{days:[...dupDays(p)],start:p.start,base:p.base,goal:p.goal,rest:p.rest,lock:!!dupNow().last,own:true,set:true,rpe:!S.settings.rpe}:{neu:true,days:[...DUP.days],start:dk(Date.now()),base:DUP.ref,goal:DUP.goal,rest:DUP.rest,rpe:!S.settings.rpe};
 const dupOpen=(d,f)=>{d.f=f;d.arm=false;d.near='';renderSheet(d);d.el.querySelector('.sheet-body').scrollTop=0;};
 /* choosing a routine while the bench stands alone puts the routine back into the day */
 function unSolo(){const t=todayOf(curRoutine());if(S.active||t.mode!=='solo'||t.modes.length<2)return false;S.dup.pick={k:t.q.today,m:t.q.st.max?'off':'both'};save();return true;}
@@ -2546,15 +2722,16 @@ dup(){openSheet({type:'dup',full:true,f:S.dup?null:dupDraft()});},
   onOk:v=>{if(v>0){f[k]=Math.max(20,Math.min(500,round2(v)));if(!base)f.own=true;else if(!f.own)f.goal=dupGoal(f.base);}renderSheet(d);}});},
 'dup-rest'(el){const d=topSheet();d.f.rest=+el.dataset.v;Snd.tick(1);renderSheet(d);},
 'dup-save'(){if(dupHeld()||dayTurn())return;const d=topSheet(),f=d.f,q=dupNow();if(!f||f.days.length!==3||(f.neu&&q&&!q.over))return;const days=[...f.days].sort((a,b)=>a-b);
-  if(f.neu){S.dup={id:uid(),start:f.start,days,base:f.base,base0:f.base,goal:f.goal,rest:f.rest,move:null,paused:null,pick:null};while(sheets.length)closeSheet();U.tab='home';U.rot=null;U.turn=true;save();renderAll(false);Snd.chime();say(f.start===dk(Date.now())?'Program starts today':`Program starts ${dateLong(dts(f.start))}`);return;}
+  if(f.neu){S.dup={id:uid(),cadence:2,start:f.start,days,base:f.base,base0:f.base,goal:f.goal,rest:f.rest,move:null,paused:null,pick:null};while(sheets.length)closeSheet();U.tab='home';U.rot=null;U.turn=true;save();renderAll(false);Snd.chime();say(f.start===dk(Date.now())?'Program starts today':`Program starts ${dateLong(dts(f.start))}`);return;}
   /* the estimate it began with stays what it was once the first day is in the log */
-  const p=S.dup,lock=!!q.last,moved=String(days)!==String(p.days)||(!lock&&f.start!==p.start);Object.assign(p,{days,base:f.base,goal:f.goal,rest:f.rest});if(!lock)Object.assign(p,{start:f.start,base0:f.base});if(moved)p.move=null;d.f=null;refresh();say('Plan updated');},
+  const p=S.dup,lock=!!q.last,moved=String(days)!==String(dupDays(p))||(!lock&&f.start!==p.start);Object.assign(p,{days,cadence:2,base:f.base,goal:f.goal,rest:f.rest});if(!lock)Object.assign(p,{start:f.start,base0:f.base});if(moved)p.move=null;d.f=null;refresh();say('Plan updated');},
 'dup-edit'(){if(dupHeld())return;const d=topSheet();dupOpen(d,dupDraft(S.dup));},
-'dup-new'(){if(dupHeld())return;const d=topSheet(),q=dupNow(),x=dupPart(q&&q.log.get(DUP_N-1),DUP_N-1),f=dupDraft();f.base=Math.max(20,x&&dupBest(x)||S.dup.base);f.goal=dupGoal(f.base);f.rest=S.dup.rest;f.days=[...S.dup.days];f.start=dk(Date.now());dupOpen(d,f);},
-'dup-move'(el){if(dupHeld())return;const d=topSheet(),q=dupNow();if(!q||q.over)return;const to=dadd(q.due<q.today?q.today:q.due,+el.dataset.d);if(to<q.today||to<=q.last)return;S.dup.move={n:q.n,d:to};d.near='';Snd.tick(+el.dataset.d);refresh();},
+'dup-new'(){if(dupHeld())return;const d=topSheet(),q=dupNow(),x=dupPart(q&&q.log.get(DUP_N-1),DUP_N-1),f=dupDraft();f.base=Math.max(20,x&&dupBest(x)||S.dup.base);f.goal=dupGoal(f.base);f.rest=S.dup.rest;f.days=[...dupDays(S.dup)];f.start=dk(Date.now());dupOpen(d,f);},
+'dup-move'(el){if(dupHeld())return;const d=topSheet(),q=dupNow();if(!q||q.over)return;const to=dadd(q.due<q.today?q.today:q.due,+el.dataset.d);if(to<q.today||to<=q.last||to<q.history.recover)return;S.dup.move={n:q.n,d:to};d.near='';Snd.tick(+el.dataset.d);refresh();},
 'dup-mode'(el){if(dayTurn())return;const t=todayOf(curRoutine());if(S.active||!t.modes.includes(el.dataset.m)||t.mode===el.dataset.m)return;S.dup.pick={k:t.q.today,m:el.dataset.m};U.flip=true;Snd.tick(1);save();renderMain(true);},
 /* a session begun before its day, straight after the last one, asks once more */
 'dup-start'(el){const d=topSheet(),q=dupNow();if(!q||q.over)return;if(S.active){say('Finish the current workout first');return;}
+  if(q.hold||q.p.paused)return;
   const near=dupNear(q);if(near&&!q.now&&!d.near){d.near=near;renderSheet(d);return;}
   const chest=d.chestId&&d.near&&S.routines.find(r=>r.id===d.chestId&&chestDay(r));
   const rc=el.getBoundingClientRect();S.active=chest&&q.live?buildToday(chest):dupSession(q);while(sheets.length)closeSheet();U.workoutOpen=true;U.swap=true;U.knob={};$('#w-inner').dataset.k='';wake();Snd.clank();buzz(14);FX.pt(rc,{n:22,color:hexOf(S.active.color),speed:480});refresh();},
@@ -2792,7 +2969,7 @@ function validateBackup(s){
   const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
   const num=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
   const set=t=>obj(t)&&num(t.w)&&num(t.r);
-  const tag=d=>d==null||(obj(d)&&typeof d.id==='string'&&Number.isInteger(d.n)&&d.n>=0&&d.n<DUP_N&&['rest','est','goal','ok','rep','man'].every(k=>d[k]==null||num(d[k]))&&(d.tries==null||(Array.isArray(d.tries)&&d.tries.every(num))));
+  const tag=d=>d==null||(obj(d)&&typeof d.id==='string'&&Number.isInteger(d.n)&&d.n>=0&&d.n<DUP_N&&['rest','est','goal','ok','rep','man','kg','reps','lo','hi'].every(k=>d[k]==null||num(d[k]))&&(d.role==null||Object.hasOwn(dupRoleName,d.role))&&(d.tries==null||(Array.isArray(d.tries)&&d.tries.every(num))));
   const plan=x=>obj(x)&&typeof x.ex==='string'&&Number.isInteger(x.sets)&&x.sets>=0&&num(x.reps)&&(x.weight==null||num(x.weight))&&(!x.alternate||plan(x.alternate));
   if(!valid(s)||!s.routines.every(r=>obj(r)&&typeof r.id==='string'&&typeof r.name==='string'&&Array.isArray(r.items)&&r.items.every(plan))||
     !s.sessions.every(r=>obj(r)&&typeof r.id==='string'&&num(r.start)&&num(r.end)&&Array.isArray(r.items)&&r.items.every(x=>obj(x)&&typeof x.ex==='string'&&Array.isArray(x.sets)&&x.sets.every(set)&&tag(x.dup))))throw Error('Invalid backup records');

@@ -185,12 +185,20 @@ await step('home alignment with main lift selector',async()=>{
   ok('layout: title and START stay in place',dims.every(d=>d.every((v,i)=>Math.abs(v-dims[0][i])<1)),JSON.stringify(dims));
 });
 await step('8-week bench program',async()=>{
+  // Use local calendar dates inside this isolated test page only.
+  const realNow=Date.now;
+  let now=new Date(2026,11,30,12).getTime();
+  Date.now=()=>now;
+  document.dispatchEvent(new Event('visibilitychange'));
   const before=st(),rotation=before.nextId,routines=JSON.stringify(before.routines);
   await tap('[data-tab="menus"]');await tap('[data-a="tpl"]',450);await tap(top+'[data-a="dup"]',450);
   ok('DUP: 8 by 3 sessions including MAX', $$(top+'.pgm .ce').length===24&&q(top+'[data-n="23"]').textContent.includes('MAX'));
-  // On any weekday, accept the initial start date with no calendar edits.
+  const weight=n=>Number(q(top+'.pgm [data-n="'+n+'"] .v b')?.textContent);
+  ok('DUP: Wednesday start, Sunday test in week 8',q(top+'[data-end]')?.dataset.end==='2027-02-21');
+  ok('DUP: week one and reference heavy days',[0,1,2,8,17].map(weight).join(',')==='85,75,97.5,102.5,112.5');
   await tap(top+'[data-a="dup-save"]',600);
   const p=st().dup;
+  ok('DUP: default Sun Wed Thu',String(p.days)==='0,3,4');
   ok('DUP: preset 125 / 130 kg and 5 minute alert',p&&p.base===125&&p.goal===130&&p.rest===300);
   const visible=selector=>[...$$(selector)].map(e=>e.dataset.id).join(',');
   const today=()=>visible('#view [data-a="pick"]');
@@ -247,11 +255,29 @@ await step('8-week bench program',async()=>{
   ok('DUP: pause retains all routines',program()===all,program());
   await tap(top+'[data-a="dup-pause"]');
   ok('DUP: resume keeps chest in the rotation',program()===all,program());
+  await tap(top+'[data-a="dup-edit"]',400);
+  await tap(top+'[data-a="dup-num"][data-f="goal"]',400);
+  for(const k of '135')await tap(top+'[data-a="pad-k"][data-k="'+k+'"]');
+  await tap(top+'[data-a="pad-ok"]',500);
+  ok('DUP: goal 135 raises later heavy days only',weight(0)===85&&weight(8)===105&&weight(17)===117.5&&st().dup.goal===130);
+  await tap(top+'[data-a="dup-save"]',400);
+  ok('DUP: changed goal keeps the original log',st().dup.goal===135&&last().items[0].sets[0].w===85);
+  await closeTop();
+  now=new Date(2026,11,31,12).getTime();
+  document.dispatchEvent(new Event('visibilitychange'));
+  await tap('[data-tab="home"]',450);await tap('[data-a="pick"][data-id="r4"]',400);
+  await tap('[data-a="start"]',500);
+  const legs=st().active,light=legs.items[0];
+  ok('DUP: Thursday light on top of legs',legs.rid==='r4'&&legs.items.length===1+before.routines[3].items.length&&light.dup.role==='light'&&light.dup.hi===6);
+  ok('DUP: previous high RPE reduces the light session',light.sets.length===2&&light.sets.every(t=>t.w===72.5&&t.r===6));
+  await tap('#workout [data-a="end"]',400);await tap(top+'[data-a="discard"]',400);
+  await tap('[data-tab="menus"]');await tap('#view [data-a="dup"]',500);
   await tap(top+'[data-a="dup-end"]');
   ok('DUP: end is confirmed',!!st().dup);
   await tap(top+'[data-a="dup-end"]',500);
   ok('DUP: end keeps the log and original plans',!st().dup&&!!last()&&JSON.stringify(st().routines)===routines);
   ok('DUP: end keeps the original order',program()===all,program());
+  Date.now=realNow;
 });
 ok('no page errors',!window.__errs.length,window.__errs.join(' | '));
 document.title='SELFTEST '+(fails?'FAIL':'PASS');
